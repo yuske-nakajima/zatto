@@ -42,7 +42,7 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "build": "pnpm run build:web && pnpm run build:node && pnpm run typecheck",
     "build:node": "tsc -p tsconfig.build.json",
@@ -66,7 +66,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "chokidar": "6.0.0",
     "fastify": "5.12.8",
-    "marked": "18.2.0",
+    "marked": "18.2.1",
     "nanoid": "6.0.2",
     "ws": "8.23.0",
     "zod": "4.6.7"
@@ -77,9 +77,9 @@
     "@fontsource/geist-mono": "5.3.0",
     "@fontsource/inter": "5.3.0",
     "@modelcontextprotocol/client": "2.4.0",
-    "@remotion/cli": "4.0.544",
+    "@remotion/cli": "4.0.546",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.12",
+    "@testing-library/user-event": "14.6.13",
     "@types/jsdom": "30.0.0",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
@@ -91,10 +91,10 @@
     "mermaid": "12.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.544",
+    "remotion": "4.0.546",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.8",
-    "vitest": "5.1.0"
+    "vitest": "5.1.1"
   }
 }
