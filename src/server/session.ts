@@ -105,8 +105,6 @@ export class SessionStore extends WorkspaceStore {
         ? undefined
         : await canonicalPath(workingDirectory);
     return this.updateDocument(async (document) => {
-      if (!document.workspaces.some(({ id }) => id === selected))
-        throw new WorkspaceError("Workspace no longer exists.");
       const fromWorkingDirectory =
         canonicalWorkingDirectory === undefined
           ? undefined
@@ -129,7 +127,13 @@ export class SessionStore extends WorkspaceStore {
           workspaceId: selected,
           reason: "selected",
         };
-      }) satisfies Omit<RoutedFile, "status">[];
+      }) satisfies Omit<RoutedFile, "status" | "alsoIn">[];
+      // 選択中だったワークスペースが消えていても、紐づけで決まるパスは登録する
+      if (
+        routes.some((route) => route.reason === "selected") &&
+        !document.workspaces.some(({ id }) => id === selected)
+      )
+        throw new WorkspaceError("Workspace no longer exists.");
       const resolved = new Map<string, Entry>();
       const added = new Set<string>();
       let changed = false;
@@ -151,12 +155,20 @@ export class SessionStore extends WorkspaceStore {
         }
       }
       const files = routes.map((route): RoutedFile => {
+        const alsoIn = document.workspaces
+          .filter(
+            ({ id, entries }) =>
+              id !== route.workspaceId &&
+              entries.some((entry) => entry.absPath === route.path),
+          )
+          .map(({ id }) => id);
         const entry = resolved.get(route.path);
-        if (!entry) return { ...route, status: "missing" };
+        if (!entry) return { ...route, status: "missing", alsoIn };
         return {
           ...route,
           status: added.has(entry.id) ? "added" : "existing",
           entry,
+          alsoIn,
         };
       });
       const unlinked = [
@@ -168,28 +180,43 @@ export class SessionStore extends WorkspaceStore {
             .map((file) => workingDirectory ?? path.dirname(file.path)),
         ),
       ];
-      const suggestedAt = document.routing?.suggestedAt;
-      const suggest =
-        unlinked.length > 0 &&
-        (suggestedAt === undefined ||
-          now - suggestedAt >= ROUTING_SUGGESTION_INTERVAL_MS ||
-          now < suggestedAt);
-      if (suggest) {
-        document.routing = { ...document.routing, suggestedAt: now };
+      // 期限の過ぎた記録は提案の判定に使わないため、保存のたびに除く
+      const recent = Object.fromEntries(
+        Object.entries(document.routing?.suggested ?? {}).filter(
+          ([, at]) => at <= now && now - at < ROUTING_SUGGESTION_INTERVAL_MS,
+        ),
+      );
+      const due = unlinked.filter((directory) => !(directory in recent));
+      const previous = document.routing?.suggested ?? {};
+      const suggested = {
+        ...recent,
+        ...Object.fromEntries(due.map((directory) => [directory, now])),
+      };
+      if (
+        Object.keys(previous).length !== Object.keys(suggested).length ||
+        due.length
+      ) {
+        const { suggested: _previous, ...rest } = document.routing ?? {};
+        const routing = Object.keys(suggested).length
+          ? { ...rest, suggested }
+          : rest;
+        document.routing = Object.keys(routing).length ? routing : undefined;
         changed = true;
       }
+      const involved = new Set([
+        ...files.map((file) => file.workspaceId),
+        ...files.flatMap((file) => file.alsoIn),
+      ]);
       return {
         document: changed ? document : undefined,
         result: {
           activeWorkspaceId: document.activeWorkspaceId,
           guide: document.routing?.guide ?? null,
           workspaces: document.workspaces
-            .filter(({ id }) =>
-              routes.some((route) => route.workspaceId === id),
-            )
+            .filter(({ id }) => involved.has(id))
             .map(({ id, name }) => ({ id, name })),
           files,
-          suggestion: suggest ? { directories: unlinked } : null,
+          suggestion: due.length ? { directories: due } : null,
         },
       };
     });

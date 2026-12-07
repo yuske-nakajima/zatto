@@ -1,4 +1,5 @@
 import { parseAgentContext } from "./agent-context.js";
+import { ROUTE_REASONS } from "./routing.js";
 import type { RpcMethod, RpcResult } from "./rpc-contract.js";
 import { parseSessionExchange } from "./session-exchange.js";
 
@@ -228,9 +229,8 @@ export function isRpcResult<M extends RpcMethod>(
             object(file) &&
             text(file.path) &&
             text(file.workspaceId) &&
-            (file.reason === "directory" ||
-              file.reason === "workingDirectory" ||
-              file.reason === "selected") &&
+            (ROUTE_REASONS as readonly unknown[]).includes(file.reason) &&
+            list(file.alsoIn, text) &&
             (file.status === "missing"
               ? file.entry === undefined
               : (file.status === "added" || file.status === "existing") &&

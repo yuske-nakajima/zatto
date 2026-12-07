@@ -137,22 +137,37 @@ describe("振り分けの保存", () => {
     expect(saved).not.toHaveProperty("routing");
   });
 
-  test("振り分けを持たない保存形式を読み、壊れた振り分けは拒否する", () => {
+  test("振り分けを持たない保存形式を読み、形の合わない振り分けの値は取り除く", () => {
     const base = {
       version: 2,
       activeWorkspaceId: "default",
       workspaces: [{ id: "default", name: "Default", entries: [] }],
     };
     expect(parseWorkspaceDocument(base)).toEqual(base);
-    expect(() =>
+    expect(
       parseWorkspaceDocument({
         ...base,
-        workspaces: [{ ...base.workspaces[0], directories: ["relative"] }],
+        workspaces: [
+          {
+            ...base.workspaces[0],
+            description: 1,
+            directories: ["relative", "/kept"],
+          },
+        ],
+        routing: { guide: 1, suggested: { "/a": 1, "/b": "x" } },
       }),
-    ).toThrow("Invalid workspace routing.");
-    expect(() =>
-      parseWorkspaceDocument({ ...base, routing: { guide: 1 } }),
-    ).toThrow("Invalid routing settings.");
+    ).toEqual({
+      ...base,
+      workspaces: [{ ...base.workspaces[0], directories: ["/kept"] }],
+      routing: { suggested: { "/a": 1 } },
+    });
+    expect(
+      parseWorkspaceDocument({
+        ...base,
+        workspaces: [{ ...base.workspaces[0], directories: "~/notes" }],
+        routing: null,
+      }),
+    ).toEqual(base);
   });
 });
 
@@ -226,6 +241,7 @@ describe("登録先の振り分け", () => {
 
     const first = await store.addRoutedEntries([paths.c], undefined, start);
     const soon = await store.addRoutedEntries([paths.a], undefined, start + 1);
+    const again = await store.addRoutedEntries([paths.c], undefined, start + 2);
     const later = await store.addRoutedEntries(
       [paths.b],
       paths.loose,
@@ -233,7 +249,9 @@ describe("登録先の振り分け", () => {
     );
 
     expect(first.suggestion).toEqual({ directories: [paths.loose] });
-    expect(soon.suggestion).toBeNull();
+    // 提案の間隔はディレクトリーごとに数えるため、別のディレクトリーはすぐ提案する
+    expect(soon.suggestion).toEqual({ directories: [paths.research] });
+    expect(again.suggestion).toBeNull();
     expect(later.suggestion).toEqual({ directories: [paths.loose] });
 
     await store.setWorkspaceRouting("default", { directories: [dir] });
@@ -348,6 +366,50 @@ describe("登録先の振り分け", () => {
     expect(store.getWorkspace("default").entries).toHaveLength(1);
   });
 
+  test("ほかのワークスペースにある同じファイルを alsoIn で示す", async () => {
+    const paths = await files();
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+    await store.addEntries([paths.a], "default");
+    const research = await store.createWorkspace("Research");
+    await store.setWorkspaceRouting(research.id, {
+      directories: [paths.research],
+    });
+
+    const result = await store.addRoutedEntries([paths.a], undefined);
+
+    expect(result.files[0]).toMatchObject({
+      workspaceId: research.id,
+      status: "added",
+      alsoIn: ["default"],
+    });
+    expect(result.workspaces).toEqual([
+      { id: "default", name: "Default" },
+      { id: research.id, name: "Research" },
+    ]);
+  });
+
+  test("選択中だったワークスペースが消えても、紐づけで決まるパスは登録する", async () => {
+    const paths = await files();
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+    const research = await store.createWorkspace("Research");
+    const temporary = await store.createWorkspace("Temporary");
+    await store.setWorkspaceRouting(research.id, {
+      directories: [paths.research],
+    });
+    await store.switchWorkspace(temporary.id);
+
+    const linked = store.addRoutedEntries([paths.a], undefined);
+    const unlinked = store.addRoutedEntries([paths.c], undefined);
+    await store.deleteWorkspace(temporary.id);
+
+    await expect(linked).resolves.toMatchObject({
+      files: [{ workspaceId: research.id, status: "added" }],
+    });
+    await expect(unlinked).rejects.toThrow("no longer exists");
+  });
+
   test("ファイルがないパスは登録せず、提案にも含めない", async () => {
     const store = new SessionStore(path.join(dir, "session.json"));
     await store.load();
@@ -361,6 +423,7 @@ describe("登録先の振り分け", () => {
         workspaceId: "default",
         reason: "selected",
         status: "missing",
+        alsoIn: [],
       },
     ]);
     expect(result.suggestion).toBeNull();
