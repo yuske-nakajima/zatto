@@ -33,6 +33,10 @@ const RPC_OPERATIONS = [
   "workspaces.activate",
   "workspaces.rename",
   "workspaces.delete",
+  "routing.get",
+  "routing.setGuide",
+  "routing.setWorkspace",
+  "routing.add",
   "agentContext.get",
   "agentContext.set",
   "markdown.setTask",
@@ -133,8 +137,8 @@ describe("組み込みドキュメント本文", () => {
     }
   });
 
-  test("APIページが全36 RPC methodsと保持するHTTP/WS配信を記載する", async () => {
-    expect(RPC_OPERATIONS).toHaveLength(36);
+  test("APIページが全40 RPC methodsと保持するHTTP/WS配信を記載する", async () => {
+    expect(RPC_OPERATIONS).toHaveLength(40);
     for (const locale of LOCALES) {
       const html = await readDoc(locale, "api");
       const codeValues = readCodeValues(html);

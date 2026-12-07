@@ -1,0 +1,491 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  createZattoMcpServer,
+  readGuide,
+  type ZattoConnection,
+} from "../src/mcp/server.js";
+import { AgentContextStore } from "../src/server/agent-context.js";
+import { createCommands } from "../src/server/commands/index.js";
+import { RealtimeHub } from "../src/server/realtime.js";
+import { SessionStore } from "../src/server/session.js";
+import {
+  parseWorkspaceDocument,
+  ROUTING_SUGGESTION_INTERVAL_MS,
+} from "../src/server/workspace-state.js";
+import { writeFileAtomically } from "../src/shared/atomic-file.js";
+import { RpcClientError } from "../src/shared/rpc-client.js";
+import type { RpcMethod } from "../src/shared/rpc-contract.js";
+import { isRpcResult } from "../src/shared/rpc-result.js";
+
+const BASE_URL = "http://127.0.0.1:6399/";
+const closeCallbacks: Array<() => Promise<void>> = [];
+let dir: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(os.tmpdir(), "zatto-routing-"));
+});
+afterEach(async () => {
+  await Promise.all(closeCallbacks.splice(0).map((close) => close()));
+  await rm(dir, { force: true, recursive: true });
+});
+
+async function files() {
+  const research = path.join(dir, "research");
+  const deep = path.join(research, "deep");
+  const loose = path.join(dir, "loose");
+  for (const directory of [deep, loose])
+    await mkdir(directory, { recursive: true });
+  const result = {
+    research,
+    deep,
+    loose,
+    a: path.join(research, "a.html"),
+    b: path.join(deep, "b.html"),
+    c: path.join(loose, "c.html"),
+  };
+  for (const file of [result.a, result.b, result.c])
+    await writeFile(file, `<title>${path.basename(file)}</title>`);
+  return result;
+}
+
+describe("振り分けの保存", () => {
+  test("説明と紐づけを保存し、読み直しても残る。同じディレクトリーはほかから外す", async () => {
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+    const research = await store.createWorkspace("Research");
+
+    await store.setWorkspaceRouting("default", {
+      directories: [path.join(dir, "shared"), path.join(dir, "keep")],
+    });
+    await store.setWorkspaceRouting(research.id, {
+      description: "  調査の資料  ",
+      directories: [`${path.join(dir, "shared")}/`, path.join(dir, "shared")],
+    });
+
+    const reloaded = new SessionStore(path.join(dir, "session.json"));
+    await reloaded.load();
+    expect(reloaded.getRouting()).toEqual({
+      guide: null,
+      workspaces: [
+        {
+          id: "default",
+          name: "Default",
+          description: null,
+          directories: [path.join(dir, "keep")],
+        },
+        {
+          id: research.id,
+          name: "Research",
+          description: "調査の資料",
+          directories: [path.join(dir, "shared")],
+        },
+      ],
+    });
+
+    await reloaded.setWorkspaceRouting(research.id, {
+      description: null,
+      directories: [],
+    });
+    const saved = JSON.parse(
+      await readFile(path.join(dir, "workspaces.json"), "utf8"),
+    );
+    expect(saved.workspaces[1]).not.toHaveProperty("description");
+    expect(saved.workspaces[1]).not.toHaveProperty("directories");
+  });
+
+  test("相対パス・存在しないワークスペース・長すぎる方針は保存しない", async () => {
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+
+    await expect(
+      store.setWorkspaceRouting("default", { directories: ["relative"] }),
+    ).rejects.toThrow("absolute");
+    await expect(
+      store.setWorkspaceRouting("missing", { description: "x" }),
+    ).rejects.toThrow("no longer exists");
+    await expect(store.setRoutingGuide("x".repeat(2001))).rejects.toThrow();
+    expect(store.getRouting().workspaces[0]).toMatchObject({
+      description: null,
+      directories: [],
+    });
+  });
+
+  test("方針を保存し、null で消す", async () => {
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+
+    await store.setRoutingGuide("  リポジトリごとに分ける ");
+    expect(store.getRouting().guide).toBe("リポジトリごとに分ける");
+    await store.setRoutingGuide(null);
+    expect(store.getRouting().guide).toBeNull();
+    const saved = JSON.parse(
+      await readFile(path.join(dir, "workspaces.json"), "utf8"),
+    );
+    expect(saved).not.toHaveProperty("routing");
+  });
+
+  test("振り分けを持たない保存形式を読み、壊れた振り分けは拒否する", () => {
+    const base = {
+      version: 2,
+      activeWorkspaceId: "default",
+      workspaces: [{ id: "default", name: "Default", entries: [] }],
+    };
+    expect(parseWorkspaceDocument(base)).toEqual(base);
+    expect(() =>
+      parseWorkspaceDocument({
+        ...base,
+        workspaces: [{ ...base.workspaces[0], directories: ["relative"] }],
+      }),
+    ).toThrow("Invalid workspace routing.");
+    expect(() =>
+      parseWorkspaceDocument({ ...base, routing: { guide: 1 } }),
+    ).toThrow("Invalid routing settings.");
+  });
+});
+
+describe("登録先の振り分け", () => {
+  test("最も深い紐づけ、作業ディレクトリー、選択中の順で決め、1 回で保存する", async () => {
+    const paths = await files();
+    const write = vi.fn(writeFileAtomically);
+    const store = new SessionStore(path.join(dir, "session.json"), write);
+    await store.load();
+    const research = await store.createWorkspace("Research");
+    const deep = await store.createWorkspace("Deep");
+    await store.setWorkspaceRouting(research.id, {
+      directories: [paths.research],
+    });
+    await store.setWorkspaceRouting(deep.id, { directories: [paths.deep] });
+    write.mockClear();
+
+    const result = await store.addRoutedEntries(
+      [paths.a, paths.b, paths.c, paths.a],
+      undefined,
+    );
+
+    expect(
+      result.files.map(({ path, workspaceId, reason, status }) => ({
+        path,
+        workspaceId,
+        reason,
+        status,
+      })),
+    ).toEqual([
+      {
+        path: paths.a,
+        workspaceId: research.id,
+        reason: "directory",
+        status: "added",
+      },
+      {
+        path: paths.b,
+        workspaceId: deep.id,
+        reason: "directory",
+        status: "added",
+      },
+      {
+        path: paths.c,
+        workspaceId: "default",
+        reason: "selected",
+        status: "added",
+      },
+    ]);
+    expect(result.suggestion).toEqual({ directories: [paths.loose] });
+    expect(write).toHaveBeenCalledOnce();
+    expect(store.getWorkspaceState().activeWorkspaceId).toBe("default");
+
+    const fromWorkingDirectory = await store.addRoutedEntries(
+      [paths.c],
+      path.join(paths.research, "sub"),
+    );
+    expect(fromWorkingDirectory.files[0]).toMatchObject({
+      workspaceId: research.id,
+      reason: "workingDirectory",
+      status: "added",
+    });
+    expect(fromWorkingDirectory.suggestion).toBeNull();
+  });
+
+  test("提案は間隔を空けて返し、紐づけ済みのパスでは返さない", async () => {
+    const paths = await files();
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+    const start = 1_000_000;
+
+    const first = await store.addRoutedEntries([paths.c], undefined, start);
+    const soon = await store.addRoutedEntries([paths.a], undefined, start + 1);
+    const later = await store.addRoutedEntries(
+      [paths.b],
+      paths.loose,
+      start + ROUTING_SUGGESTION_INTERVAL_MS,
+    );
+
+    expect(first.suggestion).toEqual({ directories: [paths.loose] });
+    expect(soon.suggestion).toBeNull();
+    expect(later.suggestion).toEqual({ directories: [paths.loose] });
+
+    await store.setWorkspaceRouting("default", { directories: [dir] });
+    const linked = await store.addRoutedEntries(
+      [paths.c],
+      undefined,
+      start + 3 * ROUTING_SUGGESTION_INTERVAL_MS,
+    );
+    expect(linked.suggestion).toBeNull();
+    expect(linked.files[0].reason).toBe("directory");
+  });
+
+  test("ファイルがないパスは登録せず、提案にも含めない", async () => {
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+    const missing = path.join(dir, "missing.html");
+
+    const result = await store.addRoutedEntries([missing], undefined);
+
+    expect(result.files).toEqual([
+      {
+        path: missing,
+        workspaceId: "default",
+        reason: "selected",
+        status: "missing",
+      },
+    ]);
+    expect(result.suggestion).toBeNull();
+    expect(store.getSession().entries).toEqual([]);
+  });
+});
+
+describe("振り分けの操作", () => {
+  test("不正な入力は検証エラー、外の端末には紐づけを返さない", async () => {
+    const { commands } = await fixture();
+
+    await expect(
+      commands.execute(
+        "routing.setWorkspace",
+        { workspaceId: "default", directories: ["relative"] },
+        [],
+      ),
+    ).rejects.toMatchObject({ code: -32602 });
+    await expect(
+      commands.execute("routing.setWorkspace", { workspaceId: "default" }, []),
+    ).rejects.toMatchObject({ code: -32602 });
+    await expect(
+      commands.execute(
+        "routing.setWorkspace",
+        { workspaceId: "missing", description: "x" },
+        [],
+      ),
+    ).rejects.toMatchObject({ code: 1002 });
+
+    await commands.execute(
+      "routing.setWorkspace",
+      { workspaceId: "default", directories: [dir], description: "メモ" },
+      [],
+    );
+    const remote = await commands.execute(
+      "workspaces.get",
+      { id: "default" },
+      [],
+      "remote",
+    );
+    expect(remote).not.toHaveProperty("directories");
+    expect(remote).toMatchObject({ description: "メモ" });
+    await expect(
+      commands.execute("routing.get", {}, [], "remote"),
+    ).rejects.toMatchObject({ code: 1008 });
+  });
+});
+
+describe("振り分けの MCP ツール", () => {
+  test("紐づけたワークスペースへ登録し、根拠と選択の扱いを返す", async () => {
+    const paths = await files();
+    const { connection, store, broadcast } = await fixture();
+    const research = await store.createWorkspace("Research");
+    const { client } = await connect(connection);
+
+    await expect(
+      toolResult(client, "update_workspace", {
+        workspaceId: research.id,
+        description: "調査",
+        addDirectories: [paths.research, paths.loose],
+      }),
+    ).resolves.toEqual({
+      workspace: {
+        id: research.id,
+        name: "Research",
+        description: "調査",
+        directories: [paths.research, paths.loose],
+      },
+    });
+    await toolResult(client, "update_workspace", {
+      workspaceId: research.id,
+      removeDirectories: [paths.loose],
+    });
+    broadcast.mockClear();
+
+    const result = (await toolResult(client, "add_files", {
+      paths: [paths.a, paths.c],
+      workingDirectory: paths.research,
+    })) as { files: Array<{ id: string }> };
+
+    const researchSummary = {
+      id: research.id,
+      name: "Research",
+      active: false,
+    };
+    expect(result).toEqual({
+      files: [
+        {
+          path: paths.a,
+          status: "added",
+          id: result.files[0].id,
+          title: "a.html",
+          workspace: researchSummary,
+          reason: "directory",
+          url: null,
+        },
+        {
+          path: paths.c,
+          status: "added",
+          id: result.files[1].id,
+          title: "c.html",
+          workspace: researchSummary,
+          reason: "workingDirectory",
+          url: null,
+        },
+      ],
+      notice:
+        '"Research" is not selected in the viewer. Ask the user to select it before opening those files.',
+    });
+    expect(store.getWorkspace(research.id).entries).toHaveLength(2);
+    expect(store.getSession().entries).toEqual([]);
+    expect(broadcast).toHaveBeenCalledOnce();
+
+    const explicit = (await toolResult(client, "add_files", {
+      paths: [paths.b],
+      workspaceId: "default",
+    })) as Record<string, unknown>;
+    expect(explicit).toMatchObject({
+      workspace: { id: "default", name: "Default", active: true },
+    });
+    expect(store.getSession().entries).toHaveLength(1);
+  });
+
+  test("方針を保存し、接続時の説明に加える", async () => {
+    const { connection } = await fixture();
+    const { client } = await connect(connection);
+
+    await expect(
+      toolResult(client, "set_routing_guide", { guide: "資料はリポジトリ別" }),
+    ).resolves.toEqual({ guide: "資料はリポジトリ別" });
+    await expect(toolResult(client, "list_workspaces")).resolves.toMatchObject({
+      guide: "資料はリポジトリ別",
+    });
+
+    const guide = await readGuide(connection);
+    const { client: next } = await connect(connection, guide);
+    expect(next.getInstructions()).toContain('"資料はリポジトリ別"');
+    expect(next.getInstructions()).toContain(
+      "Do not ask the user which workspace",
+    );
+  });
+
+  test("振り分けを持たない版のサーバーでは選択中へ登録し、方針なしで接続する", async () => {
+    const paths = await files();
+    const { connection, store } = await fixture();
+    const legacy: () => Promise<ZattoConnection> = async () => {
+      const current = await connection();
+      return {
+        ...current,
+        call: (method, params) => {
+          if (method.startsWith("routing."))
+            return Promise.reject(
+              new RpcClientError({ code: -32601, message: "Method not found" }),
+            );
+          return current.call(method, params);
+        },
+      };
+    };
+    const { client } = await connect(legacy);
+
+    const result = (await toolResult(client, "add_files", {
+      paths: [paths.c],
+    })) as Record<string, unknown>;
+
+    expect(result).toMatchObject({
+      workspace: { id: "default", name: "Default", active: true },
+      files: [{ path: paths.c, status: "added" }],
+    });
+    expect(store.getSession().entries).toHaveLength(1);
+    await expect(readGuide(legacy)).resolves.toBeNull();
+    await expect(toolResult(client, "list_workspaces")).resolves.toEqual({
+      activeWorkspaceId: "default",
+      workspaces: [{ id: "default", name: "Default", active: true }],
+    });
+  });
+});
+
+async function fixture() {
+  const store = new SessionStore(path.join(dir, "session.json"));
+  await store.load();
+  const hub = new RealtimeHub();
+  const broadcast = vi.spyOn(hub, "broadcast");
+  const commands = createCommands({
+    sessionStore: store,
+    agentContextStore: new AgentContextStore(),
+    realtimeHub: hub,
+    serverIdentity: { instanceId: "server", protocolVersion: 3 },
+    logError: vi.fn(),
+  });
+  const connection: () => Promise<ZattoConnection> = async () => ({
+    baseUrl: BASE_URL,
+    async call(method, params) {
+      try {
+        const value = await commands.execute(
+          method,
+          { ...params, instanceId: "server" },
+          [],
+        );
+        if (!isRpcResult(method as RpcMethod, value))
+          throw new Error("Invalid result");
+        return value;
+      } catch (error) {
+        if (error instanceof Error && "toJSON" in error)
+          throw new RpcClientError(
+            (error as unknown as { toJSON(): never }).toJSON(),
+          );
+        throw error;
+      }
+    },
+  });
+  return { store, broadcast, connection, commands };
+}
+
+async function connect(
+  connection: () => Promise<ZattoConnection>,
+  guide?: string | null,
+) {
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
+  const server = createZattoMcpServer(connection, guide);
+  const client = new Client({ name: "zatto-test", version: "1.0.0" });
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  closeCallbacks.push(async () => {
+    await client.close();
+    await server.close();
+  });
+  return { client };
+}
+
+async function toolResult(
+  client: Client,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<unknown> {
+  const result = await client.callTool({ name, arguments: args });
+  expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
+  return result.structuredContent;
+}

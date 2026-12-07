@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Entry } from "./session.js";
 
 /** Identifies a named collection of files. */
@@ -13,13 +14,32 @@ export interface WorkspaceState {
 /** Persisted workspace with its ordered file entries. */
 export interface Workspace extends WorkspaceSummary {
   entries: Entry[];
+  /** 何を置くワークスペースかの説明。振り分けを判断する LLM が読む。 */
+  description?: string;
+  /** 紐づけたディレクトリーの絶対パス。配下のファイルは指定なしの登録でこのワークスペースへ入る。 */
+  directories?: string[];
+}
+/** ワークスペースをまたぐ振り分けの設定。 */
+export interface RoutingSettings {
+  /** 振り分けの方針。MCP の接続時に LLM へ渡す。 */
+  guide?: string;
+  /** 紐づけの提案を最後に返した時刻（ミリ秒）。提案の間隔を空けるために使う。 */
+  suggestedAt?: number;
 }
 /** Versioned durable workspace document. */
 export interface WorkspaceDocument {
   version: 2;
   activeWorkspaceId: string;
   workspaces: Workspace[];
+  routing?: RoutingSettings;
 }
+/** 振り分けの文字数と紐づけの上限。 */
+export const ROUTING_LIMITS = {
+  guideLength: 2000,
+  descriptionLength: 1000,
+  directoriesPerWorkspace: 50,
+  directoryLength: 1000,
+} as const;
 /** A rejected workspace operation that callers can report as a conflict. */
 export class WorkspaceError extends Error {}
 
@@ -73,6 +93,17 @@ export function parseWorkspaceDocument(value: unknown): WorkspaceDocument {
       throw new WorkspaceError("Invalid workspace identifier.");
     ids.add(workspace.id);
     workspaceName(workspace.name);
+    const { description, directories } = workspace as Partial<Workspace>;
+    if (
+      (description !== undefined && typeof description !== "string") ||
+      (directories !== undefined &&
+        (!Array.isArray(directories) ||
+          directories.some(
+            (directory: unknown) =>
+              typeof directory !== "string" || !path.isAbsolute(directory),
+          )))
+    )
+      throw new WorkspaceError("Invalid workspace routing.");
     if (
       !Array.isArray(workspace.entries) ||
       workspace.entries.some(
@@ -103,9 +134,103 @@ export function parseWorkspaceDocument(value: unknown): WorkspaceDocument {
   }
   if (typeof activeWorkspaceId !== "string" || !ids.has(activeWorkspaceId))
     throw new WorkspaceError("Invalid active workspace.");
+  const routing = candidate.routing;
+  if (
+    routing !== undefined &&
+    (!routing ||
+      typeof routing !== "object" ||
+      Array.isArray(routing) ||
+      (routing.guide !== undefined && typeof routing.guide !== "string") ||
+      (routing.suggestedAt !== undefined &&
+        (typeof routing.suggestedAt !== "number" ||
+          !Number.isFinite(routing.suggestedAt))))
+  )
+    throw new WorkspaceError("Invalid routing settings.");
   return {
     version: 2,
     activeWorkspaceId,
     workspaces: workspaces as Workspace[],
+    ...(routing ? { routing } : {}),
   };
+}
+
+/**
+ * 紐づけるディレクトリーを絶対パスに正規化し、重複を除く。
+ * @param values - 指定されたディレクトリー
+ * @returns 正規化したディレクトリー
+ * @throws WorkspaceError 相対パスや上限を超える指定
+ */
+export function routingDirectories(values: string[]): string[] {
+  if (
+    values.some(
+      (value) =>
+        !path.isAbsolute(value) ||
+        value.length > ROUTING_LIMITS.directoryLength,
+    )
+  )
+    throw new WorkspaceError("Directories must be absolute paths.");
+  const directories = [...new Set(values.map((value) => path.resolve(value)))];
+  if (directories.length > ROUTING_LIMITS.directoriesPerWorkspace)
+    throw new WorkspaceError(
+      `Link at most ${ROUTING_LIMITS.directoriesPerWorkspace} directories to a workspace.`,
+    );
+  return directories;
+}
+
+/** 振り分け先を決めた根拠。 */
+export type RouteReason = "directory" | "workingDirectory" | "selected";
+/** 紐づけの提案を返す最短の間隔。 */
+export const ROUTING_SUGGESTION_INTERVAL_MS = 24 * 60 * 60 * 1000;
+/** ワークスペースごとの振り分けの設定。 */
+export interface WorkspaceRouting extends WorkspaceSummary {
+  description: string | null;
+  directories: string[];
+}
+/** 振り分けの方針と、全ワークスペースの設定。 */
+export interface RoutingState {
+  guide: string | null;
+  workspaces: WorkspaceRouting[];
+}
+/** 振り分けて登録した 1 パスの結果。 */
+export interface RoutedFile {
+  path: string;
+  workspaceId: string;
+  reason: RouteReason;
+  status: "added" | "existing" | "missing";
+  entry?: Entry;
+}
+/** 振り分けた登録の結果。 */
+export interface RoutedAddition {
+  activeWorkspaceId: string;
+  files: RoutedFile[];
+  /** どこにも紐づいていないディレクトリー。提案の間隔が空いたときだけ返す。 */
+  suggestion: { directories: string[] } | null;
+}
+
+/**
+ * パスを、紐づけたディレクトリーのうち最も深いものを持つワークスペースへ対応させる。
+ * @param workspaces - 表示順のワークスペース
+ * @param target - 絶対パス
+ * @returns 対応するワークスペースの ID。どれにも当たらなければ undefined
+ */
+export function linkedWorkspace(
+  workspaces: Workspace[],
+  target: string,
+): string | undefined {
+  let best: { id: string; depth: number } | undefined;
+  for (const workspace of workspaces) {
+    for (const directory of workspace.directories ?? []) {
+      const relative = path.relative(directory, target);
+      if (
+        relative === ".." ||
+        relative.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(relative)
+      )
+        continue;
+      const depth = directory.length;
+      // 同じ深さなら表示順で先のワークスペースを優先する
+      if (!best || depth > best.depth) best = { id: workspace.id, depth };
+    }
+  }
+  return best?.id;
 }

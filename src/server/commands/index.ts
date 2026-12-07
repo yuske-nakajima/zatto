@@ -21,6 +21,7 @@ import { markdownCommands } from "./markdown.js";
 import { pickerCommands } from "./pickers.js";
 import { queryCommands } from "./queries.js";
 import { reviewCommands } from "./review.js";
+import { routingCommands } from "./routing.js";
 import { type CommandHandlers, sessionCommands } from "./session.js";
 import { commandParams, isCommandMethod } from "./validation.js";
 import { viewerCommands } from "./viewer.js";
@@ -52,7 +53,8 @@ function remoteResult(method: RpcMethod, result: unknown): unknown {
     } satisfies SessionResult;
   }
   if (method === "workspaces.get") {
-    const workspace = result as RpcResult<"workspaces.get">;
+    const { directories: _directories, ...workspace } =
+      result as RpcResult<"workspaces.get">;
     return { ...workspace, entries: workspace.entries.map(remoteEntry) };
   }
   if (method === "search.query") return remoteSearch(result as SearchResponse);
@@ -80,6 +82,7 @@ export function createCommands(options: CommandOptions): Commands {
     ...sessionCommands(context),
     ...pickerCommands(context),
     ...workspaceCommands(context),
+    ...routingCommands(context),
     ...queryCommands(context),
     ...markdownCommands(context),
     ...reviewCommands(context),

@@ -198,6 +198,43 @@ export function isRpcResult<M extends RpcMethod>(
     case "workspaces.activate":
     case "workspaces.delete":
       return session(value) && workspaces(value);
+    case "routing.get":
+    case "routing.setGuide":
+    case "routing.setWorkspace":
+      return (
+        object(value) &&
+        (value.guide === null || text(value.guide)) &&
+        list(
+          value.workspaces,
+          (item) =>
+            workspace(item) &&
+            object(item) &&
+            (item.description === null || text(item.description)) &&
+            list(item.directories, text),
+        )
+      );
+    case "routing.add":
+      return (
+        object(value) &&
+        text(value.activeWorkspaceId) &&
+        (value.suggestion === null ||
+          (object(value.suggestion) &&
+            list(value.suggestion.directories, text))) &&
+        list(
+          value.files,
+          (file) =>
+            object(file) &&
+            text(file.path) &&
+            text(file.workspaceId) &&
+            (file.reason === "directory" ||
+              file.reason === "workingDirectory" ||
+              file.reason === "selected") &&
+            (file.status === "missing"
+              ? file.entry === undefined
+              : (file.status === "added" || file.status === "existing") &&
+                entry(file.entry)),
+        )
+      );
     case "agentContext.get":
       try {
         parseAgentContext(value);

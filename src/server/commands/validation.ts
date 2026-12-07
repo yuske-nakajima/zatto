@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "zod";
 import {
   REVIEW_CLIENTS,
@@ -5,6 +6,7 @@ import {
   REVIEW_LIMITS,
 } from "../../shared/review.js";
 import type { RpcMethod, RpcParams } from "../../shared/rpc-contract.js";
+import { ROUTING_LIMITS } from "../workspace-state.js";
 import { CommandError } from "./errors.js";
 
 const id = z.string().min(1);
@@ -41,6 +43,12 @@ const attachments = z
   )
   .max(REVIEW_LIMITS.attachmentsPerComment)
   .optional();
+const absolutePath = z
+  .string()
+  .min(1)
+  .refine((value) => path.isAbsolute(value), {
+    message: "Use an absolute path",
+  });
 const guards = { instanceId };
 const schemas = {
   "server.health": empty,
@@ -91,6 +99,35 @@ const schemas = {
   "workspaces.activate": z.strictObject({ ...guards, id }),
   "workspaces.rename": z.strictObject({ ...guards, id, name }),
   "workspaces.delete": z.strictObject({ ...guards, id }),
+  "routing.get": z.strictObject(guards),
+  "routing.setGuide": z.strictObject({
+    ...guards,
+    guide: z.string().max(ROUTING_LIMITS.guideLength).nullable(),
+  }),
+  "routing.setWorkspace": z
+    .strictObject({
+      ...guards,
+      workspaceId,
+      description: z
+        .string()
+        .max(ROUTING_LIMITS.descriptionLength)
+        .nullable()
+        .optional(),
+      directories: z
+        .array(absolutePath.max(ROUTING_LIMITS.directoryLength))
+        .max(ROUTING_LIMITS.directoriesPerWorkspace)
+        .optional(),
+    })
+    .refine(
+      (value) =>
+        value.description !== undefined || value.directories !== undefined,
+      { message: "Set description or directories" },
+    ),
+  "routing.add": z.strictObject({
+    ...guards,
+    paths: z.array(absolutePath).min(1),
+    workingDirectory: absolutePath.optional(),
+  }),
   "agentContext.get": z.strictObject(guards),
   "agentContext.set": z.strictObject({
     ...guards,

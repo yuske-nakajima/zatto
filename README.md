@@ -199,11 +199,13 @@ configuration changes are intentionally outside `zatto`.
 | Tool | Purpose |
 | --- | --- |
 | `get_context` / `get_active_file` / `list_open_files` | Read the selected file, the files of the selected workspace, and the current view |
-| `list_workspaces` | Read every workspace and the selected one |
+| `list_workspaces` | Read every workspace with its description and linked directories, the routing guide, and the selected one |
 | `list_workspace_files` | Read files of any workspace in List order with stars and selection, without switching workspaces |
-| `add_files` | Register absolute paths in any workspace (the selected one by default) and return the status and viewer URL per path |
+| `add_files` | Register absolute paths in a given workspace, or let Zatto choose one per path from linked directories and the working directory, and return the status, workspace, and viewer URL per path |
 | `remove_files` | Remove file ids from any workspace without deleting files on disk |
 | `create_workspace` | Create an empty workspace without changing the selection |
+| `update_workspace` | Describe a workspace and link or unlink directories |
+| `set_routing_guide` | Save the routing guide given to MCP clients when they connect |
 | `update_files` | Set stars and one-based List positions in any workspace |
 | `list_review_threads` / `get_review_thread` / `reply_review_thread` / `relink_review_threads` / `create_review_thread` / `resolve_review_thread` | List, read one, answer, move, start, and resolve comment threads on a file |
 

@@ -5,6 +5,12 @@ import { updateFavorite } from "./favorite-update.js";
 import { type EntryAddition, prepareEntryAddition } from "./session-add.js";
 import { extractTitle } from "./session-files.js";
 import { createImportedEntries } from "./session-import.js";
+import {
+  linkedWorkspace,
+  ROUTING_SUGGESTION_INTERVAL_MS,
+  type RoutedAddition,
+  type RoutedFile,
+} from "./workspace-state.js";
 import { WorkspaceStore } from "./workspace-store.js";
 
 export { extractTitle, fileExists } from "./session-files.js";
@@ -66,6 +72,99 @@ export class SessionStore extends WorkspaceStore {
     return this.updateEntries(workspaceId, (entries) =>
       prepareEntryAddition(entries, inputPaths, workspaceId),
     );
+  }
+  /**
+   * パスごとに紐づけたディレクトリーから登録先を決め、まとめて 1 回で保存する。
+   * パスにも作業ディレクトリーにも紐づけがなければ、選択中のワークスペースへ入れる。
+   * @param inputPaths - 絶対パス
+   * @param workingDirectory - 依頼元の作業ディレクトリー。パスに紐づけがないときに使う
+   * @param now - 提案の間隔を判定する時刻
+   * @returns パスごとの登録先と根拠、紐づけの提案
+   * @throws When reading or persistence fails
+   */
+  async addRoutedEntries(
+    inputPaths: string[],
+    workingDirectory: string | undefined,
+    now = Date.now(),
+  ): Promise<RoutedAddition> {
+    return this.updateDocument(async (document) => {
+      const fromWorkingDirectory =
+        workingDirectory === undefined
+          ? undefined
+          : linkedWorkspace(document.workspaces, workingDirectory);
+      const routes = [...new Set(inputPaths)].map((absPath) => {
+        const linked = linkedWorkspace(document.workspaces, absPath);
+        if (linked)
+          return { path: absPath, workspaceId: linked, reason: "directory" };
+        if (fromWorkingDirectory)
+          return {
+            path: absPath,
+            workspaceId: fromWorkingDirectory,
+            reason: "workingDirectory",
+          };
+        return {
+          path: absPath,
+          workspaceId: document.activeWorkspaceId,
+          reason: "selected",
+        };
+      }) satisfies Omit<RoutedFile, "status">[];
+      const resolved = new Map<string, Entry>();
+      const added = new Set<string>();
+      let changed = false;
+      for (const workspace of document.workspaces) {
+        const paths = routes
+          .filter((route) => route.workspaceId === workspace.id)
+          .map((route) => route.path);
+        if (!paths.length) continue;
+        const { entries, result } = await prepareEntryAddition(
+          workspace.entries,
+          paths,
+          workspace.id,
+        );
+        for (const entry of result.resolved) resolved.set(entry.absPath, entry);
+        for (const entry of result.added) added.add(entry.id);
+        if (entries) {
+          workspace.entries = entries;
+          changed = true;
+        }
+      }
+      const files = routes.map((route): RoutedFile => {
+        const entry = resolved.get(route.path);
+        if (!entry) return { ...route, status: "missing" };
+        return {
+          ...route,
+          status: added.has(entry.id) ? "added" : "existing",
+          entry,
+        };
+      });
+      const unlinked = [
+        ...new Set(
+          files
+            .filter(
+              (file) => file.reason === "selected" && file.status !== "missing",
+            )
+            .map((file) => workingDirectory ?? path.dirname(file.path)),
+        ),
+      ];
+      const suggestedAt = document.routing?.suggestedAt;
+      const suggest =
+        unlinked.length > 0 &&
+        (suggestedAt === undefined ||
+          now - suggestedAt >= ROUTING_SUGGESTION_INTERVAL_MS ||
+          now < suggestedAt);
+      if (suggest) {
+        document.routing = { ...document.routing, suggestedAt: now };
+        changed = true;
+      }
+      return {
+        document: changed ? document : undefined,
+        result: {
+          activeWorkspaceId: document.activeWorkspaceId,
+          files,
+          suggestion: suggest ? { directories: unlinked } : null,
+        },
+      };
+    });
   }
   /**
    * Replaces a workspace with validated imported files.

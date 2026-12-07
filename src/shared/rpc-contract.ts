@@ -1,6 +1,8 @@
 import type { Entry, Session } from "../server/session.js";
 import type { EntryAddition } from "../server/session-add.js";
 import type {
+  RoutedAddition,
+  RoutingState,
   Workspace,
   WorkspaceState,
   WorkspaceSummary,
@@ -140,6 +142,22 @@ export interface RpcMethods {
   "workspaces.delete": {
     params: RequestContext & { id: string };
     result: Session & WorkspaceState;
+  };
+  "routing.get": { params: RequestContext; result: RoutingState };
+  "routing.setGuide": {
+    params: RequestContext & { guide: string | null };
+    result: RoutingState;
+  };
+  "routing.setWorkspace": {
+    params: WorkspaceParams & {
+      description?: string | null;
+      directories?: string[];
+    };
+    result: RoutingState;
+  };
+  "routing.add": {
+    params: RequestContext & { paths: string[]; workingDirectory?: string };
+    result: RoutedAddition;
   };
   "agentContext.get": { params: RequestContext; result: AgentContext };
   "agentContext.set": {

@@ -182,11 +182,13 @@ MCPクライアントからは`zatto mcp serve`を起動するように設定し
 | ツール | 用途 |
 | --- | --- |
 | `get_context` / `get_active_file` / `list_open_files` | 選択中のファイル、選択中ワークスペースのファイル、現在の表示を取得 |
-| `list_workspaces` | 全ワークスペースと選択中のワークスペースを取得 |
+| `list_workspaces` | 全ワークスペースを説明・紐づけたディレクトリー・振り分けの方針とともに取得し、選択中のものを示す |
 | `list_workspace_files` | ワークスペースを切り替えずに、任意のワークスペースのファイルをList順・星・選択状態付きで取得 |
-| `add_files` | 絶対パスを任意のワークスペース（省略時は選択中）へ登録し、パスごとの結果と閲覧URLを返す |
+| `add_files` | 絶対パスを指定したワークスペースへ登録する。省略時は紐づけたディレクトリーと作業ディレクトリーからZattoが登録先を決め、パスごとの結果・登録先・閲覧URLを返す |
 | `remove_files` | 任意のワークスペースからファイルを外す。ディスク上のファイルは削除しない |
 | `create_workspace` | 選択を変えずに空のワークスペースを作成する |
+| `update_workspace` | ワークスペースの説明を設定し、ディレクトリーを紐づけ・解除する |
+| `set_routing_guide` | MCPクライアントの接続時に渡す振り分けの方針を保存する |
 | `update_files` | 任意のワークスペースで星とList上の位置（1始まり）を変更する |
 | `list_review_threads` / `get_review_thread` / `reply_review_thread` / `relink_review_threads` / `create_review_thread` / `resolve_review_thread` | ファイルのコメントのスレッドを一覧する・1つ読む・返信する・移す・作る・解決する |
 
