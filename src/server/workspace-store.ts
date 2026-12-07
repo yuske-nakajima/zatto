@@ -20,7 +20,7 @@ import {
  * 振り分けの項目を置き換える。空の説明と空の紐づけは項目ごと消す。
  * @param workspace - 対象
  * @param update - 置き換える項目
- * @returns 新しいワークスペース
+ * @returns 説明と紐づけを置き換えたワークスペース
  */
 function withRouting(
   workspace: Workspace,
@@ -261,12 +261,18 @@ export class WorkspaceStore {
       throw new WorkspaceError(
         `Description must contain at most ${ROUTING_LIMITS.descriptionLength} characters.`,
       );
-    const [replaced, added, removed] = await Promise.all(
+    const [replaced, added, canonicalRemoved] = await Promise.all(
       [update.directories, update.addDirectories, update.removeDirectories].map(
         (values) =>
           values === undefined ? undefined : routingDirectories(values),
       ),
     );
+    // 紐づけた後にリンクが張られると、保存した値と正規化し直した値が食い違うため、指定のままの値でも外す
+    const removed = canonicalRemoved &&
+      update.removeDirectories && [
+        ...canonicalRemoved,
+        ...update.removeDirectories.map((value) => path.resolve(value)),
+      ];
     const changesDirectories =
       replaced !== undefined || added !== undefined || removed !== undefined;
     return this.enqueue(async () => {

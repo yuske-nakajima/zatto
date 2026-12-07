@@ -217,6 +217,8 @@ export function isRpcResult<M extends RpcMethod>(
       return (
         object(value) &&
         text(value.activeWorkspaceId) &&
+        (value.guide === null || text(value.guide)) &&
+        list(value.workspaces, workspace) &&
         (value.suggestion === null ||
           (object(value.suggestion) &&
             list(value.suggestion.directories, text))) &&

@@ -176,18 +176,23 @@ export async function canonicalPath(target: string): Promise<string> {
  * 紐づけるディレクトリーを実体の絶対パスに正規化し、重複を除く。
  * @param values - 指定されたディレクトリー
  * @returns 正規化したディレクトリー
- * @throws WorkspaceError 相対パスや長すぎるパス
+ * @throws WorkspaceError 相対パス、または正規化した後に長すぎるパス
  */
 export async function routingDirectories(values: string[]): Promise<string[]> {
+  if (values.some((value) => !path.isAbsolute(value)))
+    throw new WorkspaceError("Directories must be absolute paths.");
+  const directories = [
+    ...new Set(await Promise.all(values.map(canonicalPath))),
+  ];
   if (
-    values.some(
-      (value) =>
-        !path.isAbsolute(value) ||
-        value.length > ROUTING_LIMITS.directoryLength,
+    directories.some(
+      (directory) => directory.length > ROUTING_LIMITS.directoryLength,
     )
   )
-    throw new WorkspaceError("Directories must be absolute paths.");
-  return [...new Set(await Promise.all(values.map(canonicalPath)))];
+    throw new WorkspaceError(
+      `Directories must contain at most ${ROUTING_LIMITS.directoryLength} characters.`,
+    );
+  return directories;
 }
 
 /** 振り分け先を決めた根拠。 */
@@ -215,6 +220,10 @@ export interface RoutedFile {
 /** 振り分けた登録の結果。 */
 export interface RoutedAddition {
   activeWorkspaceId: string;
+  /** 振り分けの方針。接続時に読めなかった LLM にも届ける。 */
+  guide: string | null;
+  /** files に現れる登録先のワークスペース。 */
+  workspaces: WorkspaceSummary[];
   files: RoutedFile[];
   /** どこにも紐づいていないディレクトリー。提案の間隔が空いたときだけ返す。 */
   suggestion: { directories: string[] } | null;

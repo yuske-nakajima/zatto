@@ -11,6 +11,7 @@ import {
   ROUTING_SUGGESTION_INTERVAL_MS,
   type RoutedAddition,
   type RoutedFile,
+  WorkspaceError,
 } from "./workspace-state.js";
 import { WorkspaceStore } from "./workspace-store.js";
 
@@ -88,6 +89,8 @@ export class SessionStore extends WorkspaceStore {
     workingDirectory: string | undefined,
     now = Date.now(),
   ): Promise<RoutedAddition> {
+    // 非同期処理の間に選択が変わっても、依頼を受けた時点で選択中のワークスペースへ入れる
+    const selected = this.activeId();
     const requested = [...new Set(inputPaths)];
     // 紐づけは実体のパスで保存しているため、照合も実体のパスで行う。登録するパスは指定のまま残す
     const canonical = new Map(
@@ -102,6 +105,8 @@ export class SessionStore extends WorkspaceStore {
         ? undefined
         : await canonicalPath(workingDirectory);
     return this.updateDocument(async (document) => {
+      if (!document.workspaces.some(({ id }) => id === selected))
+        throw new WorkspaceError("Workspace no longer exists.");
       const fromWorkingDirectory =
         canonicalWorkingDirectory === undefined
           ? undefined
@@ -121,7 +126,7 @@ export class SessionStore extends WorkspaceStore {
           };
         return {
           path: absPath,
-          workspaceId: document.activeWorkspaceId,
+          workspaceId: selected,
           reason: "selected",
         };
       }) satisfies Omit<RoutedFile, "status">[];
@@ -177,6 +182,12 @@ export class SessionStore extends WorkspaceStore {
         document: changed ? document : undefined,
         result: {
           activeWorkspaceId: document.activeWorkspaceId,
+          guide: document.routing?.guide ?? null,
+          workspaces: document.workspaces
+            .filter(({ id }) =>
+              routes.some((route) => route.workspaceId === id),
+            )
+            .map(({ id, name }) => ({ id, name })),
           files,
           suggestion: suggest ? { directories: unlinked } : null,
         },

@@ -223,6 +223,7 @@ describe("Zatto MCP server", () => {
     const selected = { id: "default", name: "Default", active: true };
     expect(result).toEqual({
       workspace: selected,
+      guide: null,
       files: [
         {
           path: files.b,

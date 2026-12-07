@@ -280,10 +280,10 @@ describe("登録先の振り分け", () => {
       store.setWorkspaceRouting("default", { addDirectories: [many[0]] }),
       store.setWorkspaceRouting("default", { addDirectories: [many[1]] }),
     ]);
-    expect(store.getRouting().workspaces[0].directories).toEqual([
-      many[0],
-      many[1],
-    ]);
+    // 2 つの更新は保存の順が決まらないため、集合で比べる
+    expect([...store.getRouting().workspaces[0].directories].sort()).toEqual(
+      [many[0], many[1]].sort(),
+    );
 
     await store.setWorkspaceRouting("default", { directories: many });
     await store.setWorkspaceRouting("default", { addDirectories: [many[0]] });
@@ -297,6 +297,55 @@ describe("登録先の振り分け", () => {
       addDirectories: [path.join(dir, "extra")],
     });
     expect(store.getRouting().workspaces[0].directories).toHaveLength(50);
+  });
+
+  test("紐づけた後にリンクになったディレクトリーも、指定のままの値で外せる", async () => {
+    const real = path.join(dir, "real");
+    const later = path.join(dir, "later");
+    await mkdir(real);
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+    await store.setWorkspaceRouting("default", { directories: [later] });
+    await symlink(real, later);
+
+    await store.setWorkspaceRouting("default", { removeDirectories: [later] });
+
+    expect(store.getRouting().workspaces[0].directories).toEqual([]);
+  });
+
+  test("実体のパスが長すぎる紐づけは保存しない", async () => {
+    // OS のパス長の上限より短い実体へリンクを張り、まだない末尾を足して実体側だけを 1000 文字より長くする
+    let target = dir;
+    while (target.length < 850) target = path.join(target, "x".repeat(150));
+    await mkdir(target, { recursive: true });
+    const link = path.join(dir, "l");
+    await symlink(target, link);
+    const requested = path.join(link, "y".repeat(200));
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+
+    expect(requested.length).toBeLessThan(1000);
+    await expect(
+      store.setWorkspaceRouting("default", { directories: [requested] }),
+    ).rejects.toThrow("at most 1000 characters");
+  });
+
+  test("依頼を受けた時点で選択中のワークスペースへ入れる", async () => {
+    const paths = await files();
+    const store = new SessionStore(path.join(dir, "session.json"));
+    await store.load();
+    const other = await store.createWorkspace("Other");
+
+    const pending = store.addRoutedEntries([paths.c], undefined);
+    await store.switchWorkspace(other.id);
+    const result = await pending;
+
+    expect(result.files[0]).toMatchObject({
+      workspaceId: "default",
+      reason: "selected",
+    });
+    expect(result.workspaces).toEqual([{ id: "default", name: "Default" }]);
+    expect(store.getWorkspace("default").entries).toHaveLength(1);
   });
 
   test("ファイルがないパスは登録せず、提案にも含めない", async () => {
@@ -385,6 +434,7 @@ describe("振り分けの MCP ツール", () => {
       workspaceId: research.id,
       removeDirectories: [paths.loose],
     });
+    expect(broadcast).toHaveBeenCalledTimes(2);
     broadcast.mockClear();
 
     const result = (await toolResult(client, "add_files", {
@@ -419,6 +469,7 @@ describe("振り分けの MCP ツール", () => {
         },
       ],
       workspace: researchSummary,
+      guide: null,
       notice:
         'The workspace "Research" is not selected in the viewer. Ask the user to select it before opening these files.',
     });
@@ -472,6 +523,9 @@ describe("振り分けの MCP ツール", () => {
 
     const guide = await readGuide(connection);
     const { client: next } = await connect(connection, guide);
+    await expect(
+      readGuide(() => new Promise<ZattoConnection>(() => {}), 10),
+    ).resolves.toBeNull();
     expect(next.getInstructions()).toContain('"資料はリポジトリ別"');
     expect(next.getInstructions()).toContain(
       "Do not ask the user which workspace",

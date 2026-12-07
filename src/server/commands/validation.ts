@@ -1,5 +1,5 @@
-import path from "node:path";
 import { z } from "zod";
+import { absolutePathSchema } from "../../shared/path-schema.js";
 import {
   REVIEW_CLIENTS,
   REVIEW_IMAGE_TYPES,
@@ -43,12 +43,7 @@ const attachments = z
   )
   .max(REVIEW_LIMITS.attachmentsPerComment)
   .optional();
-const absolutePath = z
-  .string()
-  .min(1)
-  .refine((value) => path.isAbsolute(value), {
-    message: "Use an absolute path",
-  });
+const absolutePath = absolutePathSchema;
 // 件数の上限は重複を除いた後の紐づけに対してストアで確かめるため、ここでは 1 回の指定の大きさだけを抑える
 const directoryList = z
   .array(absolutePath.max(ROUTING_LIMITS.directoryLength))

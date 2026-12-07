@@ -12,6 +12,7 @@ export function routingCommands(context: CommandContext) {
     "routing.get": () => store.getRouting(),
     "routing.setGuide": async ({ guide }) => {
       await store.setRoutingGuide(guide);
+      await context.publish();
       return store.getRouting();
     },
     "routing.setWorkspace": async ({
@@ -20,6 +21,7 @@ export function routingCommands(context: CommandContext) {
       ...update
     }) => {
       await store.setWorkspaceRouting(workspaceId, update);
+      await context.publish();
       return store.getRouting();
     },
     "routing.add": async ({ paths, workingDirectory }) => {
