@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.11.0](https://github.com/yuske-nakajima/zatto/compare/v3.10.0...v3.11.0) (2026-12-07)
+
+
+### Features
+
+* **mcp:** 登録先のワークスペースを紐づけたディレクトリーから決める ([#151](https://github.com/yuske-nakajima/zatto/issues/151)) ([042ff5f](https://github.com/yuske-nakajima/zatto/commit/042ff5fe3df21e35fc7bd98aa30ea00f5770ec1e))
+
 ## [3.10.0](https://github.com/yuske-nakajima/zatto/compare/v3.9.0...v3.10.0) (2026-11-07)
 
 
