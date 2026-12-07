@@ -151,7 +151,10 @@ export interface RpcMethods {
   "routing.setWorkspace": {
     params: WorkspaceParams & {
       description?: string | null;
+      /** 紐づけを置き換える。addDirectories・removeDirectories は置き換えた後の紐づけに当てる。 */
       directories?: string[];
+      addDirectories?: string[];
+      removeDirectories?: string[];
     };
     result: RoutingState;
   };

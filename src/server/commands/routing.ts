@@ -3,9 +3,8 @@ import type { CommandContext } from "./context.js";
 import type { CommandHandlers } from "./session.js";
 /**
  * 振り分けの設定と、登録先を zatto が決める登録の操作を作る。
- * @param context - Store and shared publication
- * @returns Routing handlers
- * @throws Never during construction
+ * @param context - ストアと更新の配信
+ * @returns 振り分けの操作
  */
 export function routingCommands(context: CommandContext) {
   const store = context.sessionStore;
@@ -17,13 +16,10 @@ export function routingCommands(context: CommandContext) {
     },
     "routing.setWorkspace": async ({
       workspaceId,
-      description,
-      directories,
+      instanceId: _,
+      ...update
     }) => {
-      await store.setWorkspaceRouting(workspaceId, {
-        ...(description === undefined ? {} : { description }),
-        ...(directories === undefined ? {} : { directories }),
-      });
+      await store.setWorkspaceRouting(workspaceId, update);
       return store.getRouting();
     },
     "routing.add": async ({ paths, workingDirectory }) => {

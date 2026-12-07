@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Entry } from "./session.js";
 
@@ -155,12 +156,29 @@ export function parseWorkspaceDocument(value: unknown): WorkspaceDocument {
 }
 
 /**
- * 紐づけるディレクトリーを絶対パスに正規化し、重複を除く。
+ * シンボリックリンクを解いた絶対パスを返す。紐づけと照合の両方に使い、リンク経由のパスでも一致させる。
+ * 存在しない末尾は、存在する最も深い祖先を解いたうえで付け直す。
+ * @param target - 絶対パス
+ * @returns 実体の絶対パス
+ */
+export async function canonicalPath(target: string): Promise<string> {
+  const resolved = path.resolve(target);
+  try {
+    return await realpath(resolved);
+  } catch {
+    const parent = path.dirname(resolved);
+    if (parent === resolved) return resolved;
+    return path.join(await canonicalPath(parent), path.basename(resolved));
+  }
+}
+
+/**
+ * 紐づけるディレクトリーを実体の絶対パスに正規化し、重複を除く。
  * @param values - 指定されたディレクトリー
  * @returns 正規化したディレクトリー
- * @throws WorkspaceError 相対パスや上限を超える指定
+ * @throws WorkspaceError 相対パスや長すぎるパス
  */
-export function routingDirectories(values: string[]): string[] {
+export async function routingDirectories(values: string[]): Promise<string[]> {
   if (
     values.some(
       (value) =>
@@ -169,12 +187,7 @@ export function routingDirectories(values: string[]): string[] {
     )
   )
     throw new WorkspaceError("Directories must be absolute paths.");
-  const directories = [...new Set(values.map((value) => path.resolve(value)))];
-  if (directories.length > ROUTING_LIMITS.directoriesPerWorkspace)
-    throw new WorkspaceError(
-      `Link at most ${ROUTING_LIMITS.directoriesPerWorkspace} directories to a workspace.`,
-    );
-  return directories;
+  return [...new Set(await Promise.all(values.map(canonicalPath)))];
 }
 
 /** 振り分け先を決めた根拠。 */

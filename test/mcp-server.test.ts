@@ -222,6 +222,7 @@ describe("Zatto MCP server", () => {
     const addedId = result.files[0].id;
     const selected = { id: "default", name: "Default", active: true };
     expect(result).toEqual({
+      workspace: selected,
       files: [
         {
           path: files.b,
@@ -284,14 +285,17 @@ describe("Zatto MCP server", () => {
       workspaceId: research.id,
     })) as { files: Array<{ id: string }> };
 
+    const target = { id: research.id, name: "Research", active: false };
     expect(result).toEqual({
-      workspace: { id: research.id, name: "Research", active: false },
+      workspace: target,
       files: [
         {
           path: files.a,
           status: "added",
           id: result.files[0].id,
           title: "A",
+          workspace: target,
+          reason: "explicit",
           url: null,
         },
       ],

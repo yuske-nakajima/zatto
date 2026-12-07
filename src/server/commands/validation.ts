@@ -49,6 +49,11 @@ const absolutePath = z
   .refine((value) => path.isAbsolute(value), {
     message: "Use an absolute path",
   });
+// 件数の上限は重複を除いた後の紐づけに対してストアで確かめるため、ここでは 1 回の指定の大きさだけを抑える
+const directoryList = z
+  .array(absolutePath.max(ROUTING_LIMITS.directoryLength))
+  .max(ROUTING_LIMITS.directoriesPerWorkspace * 2)
+  .optional();
 const guards = { instanceId };
 const schemas = {
   "server.health": empty,
@@ -113,15 +118,20 @@ const schemas = {
         .max(ROUTING_LIMITS.descriptionLength)
         .nullable()
         .optional(),
-      directories: z
-        .array(absolutePath.max(ROUTING_LIMITS.directoryLength))
-        .max(ROUTING_LIMITS.directoriesPerWorkspace)
-        .optional(),
+      directories: directoryList,
+      addDirectories: directoryList,
+      removeDirectories: directoryList,
     })
     .refine(
       (value) =>
-        value.description !== undefined || value.directories !== undefined,
-      { message: "Set description or directories" },
+        value.description !== undefined ||
+        value.directories !== undefined ||
+        value.addDirectories !== undefined ||
+        value.removeDirectories !== undefined,
+      {
+        message:
+          "Set description, directories, addDirectories, or removeDirectories",
+      },
     ),
   "routing.add": z.strictObject({
     ...guards,

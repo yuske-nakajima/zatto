@@ -216,8 +216,8 @@ export class WorkspaceStore {
   /**
    * 振り分けの方針を保存する。
    * @param guide - 方針。null か空白だけなら消す
-   * @returns Nothing
-   * @throws When the guide is too long or persistence fails
+   * @returns なし
+   * @throws 方針が長すぎるとき、または保存に失敗したとき
    */
   async setRoutingGuide(guide: string | null): Promise<void> {
     const normalized = guide?.trim() || undefined;
@@ -236,15 +236,22 @@ export class WorkspaceStore {
   }
   /**
    * ワークスペースの説明と紐づけるディレクトリーを保存する。
+   * 紐づけは置き換え（directories）か、現在の紐づけへの追加と解除（addDirectories・removeDirectories）で指定する。
+   * 追加と解除は保存の直列化の中で現在の紐づけに当てるため、同時の更新が互いを消さない。
    * 同じディレクトリーを紐づけていたほかのワークスペースからは外す。
-   * @param id - Workspace ID
+   * @param id - ワークスペースの ID
    * @param update - 省いた項目は変えない。description の null と空白だけの文字列は消す
-   * @returns Nothing
-   * @throws When the ID, values, or persistence are invalid
+   * @returns なし
+   * @throws ID・値が不正なとき、または保存に失敗したとき
    */
   async setWorkspaceRouting(
     id: string,
-    update: { description?: string | null; directories?: string[] },
+    update: {
+      description?: string | null;
+      directories?: string[];
+      addDirectories?: string[];
+      removeDirectories?: string[];
+    },
   ): Promise<void> {
     const description =
       update.description === undefined
@@ -254,12 +261,29 @@ export class WorkspaceStore {
       throw new WorkspaceError(
         `Description must contain at most ${ROUTING_LIMITS.descriptionLength} characters.`,
       );
-    const directories =
-      update.directories === undefined
-        ? undefined
-        : routingDirectories(update.directories);
+    const [replaced, added, removed] = await Promise.all(
+      [update.directories, update.addDirectories, update.removeDirectories].map(
+        (values) =>
+          values === undefined ? undefined : routingDirectories(values),
+      ),
+    );
+    const changesDirectories =
+      replaced !== undefined || added !== undefined || removed !== undefined;
     return this.enqueue(async () => {
-      this.requireWorkspace(id);
+      const current = this.requireWorkspace(id).directories ?? [];
+      const unlinked = new Set(removed);
+      const directories = changesDirectories
+        ? [...new Set([...(replaced ?? current), ...(added ?? [])])].filter(
+            (directory) => !unlinked.has(directory),
+          )
+        : undefined;
+      if (
+        directories &&
+        directories.length > ROUTING_LIMITS.directoriesPerWorkspace
+      )
+        throw new WorkspaceError(
+          `Link at most ${ROUTING_LIMITS.directoriesPerWorkspace} directories to a workspace.`,
+        );
       const linked = new Set(directories);
       await this.commit({
         ...this.document,

@@ -6,6 +6,7 @@ import { type EntryAddition, prepareEntryAddition } from "./session-add.js";
 import { extractTitle } from "./session-files.js";
 import { createImportedEntries } from "./session-import.js";
 import {
+  canonicalPath,
   linkedWorkspace,
   ROUTING_SUGGESTION_INTERVAL_MS,
   type RoutedAddition,
@@ -80,20 +81,36 @@ export class SessionStore extends WorkspaceStore {
    * @param workingDirectory - 依頼元の作業ディレクトリー。パスに紐づけがないときに使う
    * @param now - 提案の間隔を判定する時刻
    * @returns パスごとの登録先と根拠、紐づけの提案
-   * @throws When reading or persistence fails
+   * @throws ファイルの読取りか保存に失敗したとき
    */
   async addRoutedEntries(
     inputPaths: string[],
     workingDirectory: string | undefined,
     now = Date.now(),
   ): Promise<RoutedAddition> {
+    const requested = [...new Set(inputPaths)];
+    // 紐づけは実体のパスで保存しているため、照合も実体のパスで行う。登録するパスは指定のまま残す
+    const canonical = new Map(
+      await Promise.all(
+        requested.map(
+          async (absPath) => [absPath, await canonicalPath(absPath)] as const,
+        ),
+      ),
+    );
+    const canonicalWorkingDirectory =
+      workingDirectory === undefined
+        ? undefined
+        : await canonicalPath(workingDirectory);
     return this.updateDocument(async (document) => {
       const fromWorkingDirectory =
-        workingDirectory === undefined
+        canonicalWorkingDirectory === undefined
           ? undefined
-          : linkedWorkspace(document.workspaces, workingDirectory);
-      const routes = [...new Set(inputPaths)].map((absPath) => {
-        const linked = linkedWorkspace(document.workspaces, absPath);
+          : linkedWorkspace(document.workspaces, canonicalWorkingDirectory);
+      const routes = requested.map((absPath) => {
+        const linked = linkedWorkspace(
+          document.workspaces,
+          canonical.get(absPath) ?? absPath,
+        );
         if (linked)
           return { path: absPath, workspaceId: linked, reason: "directory" };
         if (fromWorkingDirectory)
