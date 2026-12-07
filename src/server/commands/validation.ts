@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { absolutePathSchema } from "../../shared/path-schema.js";
 import {
   REVIEW_CLIENTS,
   REVIEW_IMAGE_TYPES,
   REVIEW_LIMITS,
 } from "../../shared/review.js";
 import type { RpcMethod, RpcParams } from "../../shared/rpc-contract.js";
+import { ROUTING_LIMITS } from "../workspace-state.js";
 import { CommandError } from "./errors.js";
 
 const id = z.string().min(1);
@@ -40,6 +42,12 @@ const attachments = z
     }),
   )
   .max(REVIEW_LIMITS.attachmentsPerComment)
+  .optional();
+const absolutePath = absolutePathSchema;
+// 件数の上限は重複を除いた後の紐づけに対してストアで確かめるため、ここでは 1 回の指定の大きさだけを抑える
+const directoryList = z
+  .array(absolutePath.max(ROUTING_LIMITS.directoryLength))
+  .max(ROUTING_LIMITS.directoriesPerWorkspace * 2)
   .optional();
 const guards = { instanceId };
 const schemas = {
@@ -91,6 +99,40 @@ const schemas = {
   "workspaces.activate": z.strictObject({ ...guards, id }),
   "workspaces.rename": z.strictObject({ ...guards, id, name }),
   "workspaces.delete": z.strictObject({ ...guards, id }),
+  "routing.get": z.strictObject(guards),
+  "routing.setGuide": z.strictObject({
+    ...guards,
+    guide: z.string().max(ROUTING_LIMITS.guideLength).nullable(),
+  }),
+  "routing.setWorkspace": z
+    .strictObject({
+      ...guards,
+      workspaceId,
+      description: z
+        .string()
+        .max(ROUTING_LIMITS.descriptionLength)
+        .nullable()
+        .optional(),
+      directories: directoryList,
+      addDirectories: directoryList,
+      removeDirectories: directoryList,
+    })
+    .refine(
+      (value) =>
+        value.description !== undefined ||
+        value.directories !== undefined ||
+        value.addDirectories !== undefined ||
+        value.removeDirectories !== undefined,
+      {
+        message:
+          "Set description, directories, addDirectories, or removeDirectories",
+      },
+    ),
+  "routing.add": z.strictObject({
+    ...guards,
+    paths: z.array(absolutePath).min(1),
+    workingDirectory: absolutePath.optional(),
+  }),
   "agentContext.get": z.strictObject(guards),
   "agentContext.set": z.strictObject({
     ...guards,

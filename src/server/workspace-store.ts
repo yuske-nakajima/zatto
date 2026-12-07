@@ -6,12 +6,33 @@ import type { Entry } from "./session.js";
 import { fileExists } from "./session-files.js";
 import {
   parseWorkspaceDocument,
+  ROUTING_LIMITS,
+  type RoutingState,
+  routingDirectories,
   type Workspace,
   type WorkspaceDocument,
   WorkspaceError,
   type WorkspaceState,
   workspaceName,
 } from "./workspace-state.js";
+
+/**
+ * 振り分けの項目を置き換える。空の説明と空の紐づけは項目ごと消す。
+ * @param workspace - 対象
+ * @param update - 置き換える項目
+ * @returns 説明と紐づけを置き換えたワークスペース
+ */
+function withRouting(
+  workspace: Workspace,
+  update: { description?: string | null; directories?: string[] },
+): Workspace {
+  const { description, directories, ...rest } = { ...workspace, ...update };
+  return {
+    ...rest,
+    ...(description ? { description } : {}),
+    ...(directories?.length ? { directories } : {}),
+  };
+}
 
 /**
  * ワークスペースの保存先のファイル名。
@@ -178,6 +199,119 @@ export class WorkspaceStore {
       });
     });
   }
+  /** 振り分けの方針と、全ワークスペースの説明・紐づけたディレクトリーを返す。 */
+  getRouting(): RoutingState {
+    return {
+      guide: this.document.routing?.guide ?? null,
+      workspaces: this.document.workspaces.map(
+        ({ id, name, description, directories }) => ({
+          id,
+          name,
+          description: description ?? null,
+          directories: [...(directories ?? [])],
+        }),
+      ),
+    };
+  }
+  /**
+   * 振り分けの方針を保存する。
+   * @param guide - 方針。null か空白だけなら消す
+   * @returns なし
+   * @throws 方針が長すぎるとき、または保存に失敗したとき
+   */
+  async setRoutingGuide(guide: string | null): Promise<void> {
+    const normalized = guide?.trim() || undefined;
+    if (normalized && normalized.length > ROUTING_LIMITS.guideLength)
+      throw new WorkspaceError(
+        `Routing guide must contain at most ${ROUTING_LIMITS.guideLength} characters.`,
+      );
+    return this.enqueue(async () => {
+      const { guide: _previous, ...rest } = this.document.routing ?? {};
+      const routing = normalized ? { ...rest, guide: normalized } : rest;
+      await this.commit({
+        ...this.document,
+        routing: Object.keys(routing).length ? routing : undefined,
+      });
+    });
+  }
+  /**
+   * ワークスペースの説明と紐づけるディレクトリーを保存する。
+   * 紐づけは置き換え（directories）か、現在の紐づけへの追加と解除（addDirectories・removeDirectories）で指定する。
+   * 追加と解除は保存の直列化の中で現在の紐づけに当てるため、同時の更新が互いを消さない。
+   * 同じディレクトリーを紐づけていたほかのワークスペースからは外す。
+   * @param id - ワークスペースの ID
+   * @param update - 省いた項目は変えない。description の null と空白だけの文字列は消す
+   * @returns なし
+   * @throws ID・値が不正なとき、または保存に失敗したとき
+   */
+  async setWorkspaceRouting(
+    id: string,
+    update: {
+      description?: string | null;
+      directories?: string[];
+      addDirectories?: string[];
+      removeDirectories?: string[];
+    },
+  ): Promise<void> {
+    const description =
+      update.description === undefined
+        ? undefined
+        : update.description?.trim() || null;
+    if (description && description.length > ROUTING_LIMITS.descriptionLength)
+      throw new WorkspaceError(
+        `Description must contain at most ${ROUTING_LIMITS.descriptionLength} characters.`,
+      );
+    const [replaced, added, canonicalRemoved] = await Promise.all(
+      [update.directories, update.addDirectories, update.removeDirectories].map(
+        (values) =>
+          values === undefined ? undefined : routingDirectories(values),
+      ),
+    );
+    // 紐づけた後にリンクが張られると、保存した値と正規化し直した値が食い違うため、指定のままの値でも外す
+    const removed = canonicalRemoved &&
+      update.removeDirectories && [
+        ...canonicalRemoved,
+        ...update.removeDirectories.map((value) => path.resolve(value)),
+      ];
+    const changesDirectories =
+      replaced !== undefined || added !== undefined || removed !== undefined;
+    return this.enqueue(async () => {
+      const current = this.requireWorkspace(id).directories ?? [];
+      const unlinked = new Set(removed);
+      const directories = changesDirectories
+        ? [...new Set([...(replaced ?? current), ...(added ?? [])])].filter(
+            (directory) => !unlinked.has(directory),
+          )
+        : undefined;
+      if (
+        directories &&
+        directories.length > ROUTING_LIMITS.directoriesPerWorkspace
+      )
+        throw new WorkspaceError(
+          `Link at most ${ROUTING_LIMITS.directoriesPerWorkspace} directories to a workspace.`,
+        );
+      const linked = new Set(directories);
+      await this.commit({
+        ...this.document,
+        workspaces: this.document.workspaces.map((workspace) => {
+          if (workspace.id !== id) {
+            if (
+              !directories ||
+              !workspace.directories?.some((d) => linked.has(d))
+            )
+              return workspace;
+            return withRouting(workspace, {
+              directories: workspace.directories.filter((d) => !linked.has(d)),
+            });
+          }
+          return withRouting(workspace, {
+            ...(description === undefined ? {} : { description }),
+            ...(directories ? { directories } : {}),
+          });
+        }),
+      });
+    });
+  }
   /**
    * Removes a workspace, selecting the first remaining workspace when necessary.
    * @param id - Workspace ID explicitly selected for deletion
@@ -223,6 +357,27 @@ export class WorkspaceStore {
             item.id === id ? { ...item, entries } : item,
           ),
         });
+      return result;
+    });
+  }
+  /**
+   * 複数のワークスペースをまとめて変え、1 回で保存する。
+   * @param update - 現在の内容の複製を受け取り、保存する内容と結果を返す。内容を返さなければ保存しない
+   * @returns update の結果
+   */
+  protected updateDocument<T>(
+    update: (
+      document: WorkspaceDocument,
+    ) =>
+      | Promise<{ document?: WorkspaceDocument; result: T }>
+      | { document?: WorkspaceDocument; result: T },
+  ): Promise<T> {
+    return this.enqueue(async () => {
+      const { document, result } = await update(structuredClone(this.document));
+      if (document) {
+        parseWorkspaceDocument(document);
+        await this.commit(document);
+      }
       return result;
     });
   }

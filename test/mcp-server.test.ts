@@ -43,6 +43,8 @@ describe("Zatto MCP server", () => {
         "add_files",
         "remove_files",
         "create_workspace",
+        "update_workspace",
+        "set_routing_guide",
         "update_files",
         "list_review_threads",
         "get_review_thread",
@@ -129,9 +131,22 @@ describe("Zatto MCP server", () => {
 
     await expect(toolResult(client, "list_workspaces")).resolves.toEqual({
       activeWorkspaceId: "default",
+      guide: null,
       workspaces: [
-        { id: "default", name: "Default", active: true },
-        { id: research.id, name: "Research", active: false },
+        {
+          id: "default",
+          name: "Default",
+          active: true,
+          description: null,
+          directories: [],
+        },
+        {
+          id: research.id,
+          name: "Research",
+          active: false,
+          description: null,
+          directories: [],
+        },
       ],
     });
     await expect(toolResult(client, "list_workspace_files")).resolves.toEqual({
@@ -205,14 +220,18 @@ describe("Zatto MCP server", () => {
     })) as { files: Array<{ id?: string }> };
 
     const addedId = result.files[0].id;
+    const selected = { id: "default", name: "Default", active: true };
     expect(result).toEqual({
-      workspace: { id: "default", name: "Default", active: true },
+      workspace: selected,
+      guide: null,
       files: [
         {
           path: files.b,
           status: "added",
           id: addedId,
           title: "B",
+          workspace: selected,
+          reason: "selected",
           url: `${BASE_URL}?entry=${addedId}`,
         },
         {
@@ -220,10 +239,21 @@ describe("Zatto MCP server", () => {
           status: "existing",
           id: existing.id,
           title: "A",
+          workspace: selected,
+          reason: "selected",
           url: `${BASE_URL}?entry=${existing.id}`,
         },
-        { path: missing, status: "missing" },
+        {
+          path: missing,
+          status: "missing",
+          workspace: selected,
+          reason: "selected",
+        },
       ],
+      suggestion: {
+        directories: [dir],
+        message: expect.stringContaining("update_workspace"),
+      },
     });
     expect(store.getSession().entries.map(({ absPath }) => absPath)).toEqual([
       files.a,
@@ -256,14 +286,17 @@ describe("Zatto MCP server", () => {
       workspaceId: research.id,
     })) as { files: Array<{ id: string }> };
 
+    const target = { id: research.id, name: "Research", active: false };
     expect(result).toEqual({
-      workspace: { id: research.id, name: "Research", active: false },
+      workspace: target,
       files: [
         {
           path: files.a,
           status: "added",
           id: result.files[0].id,
           title: "A",
+          workspace: target,
+          reason: "explicit",
           url: null,
         },
       ],
@@ -531,6 +564,8 @@ const TOOL_ARGUMENTS: Record<string, Record<string, unknown>> = {
   add_files: { paths: ["/tmp/a.html"] },
   remove_files: { entryIds: ["a"] },
   create_workspace: { name: "Notes" },
+  update_workspace: { workspaceId: "a", description: "Notes" },
+  set_routing_guide: { guide: "Keep research apart" },
   update_files: { files: [{ entryId: "a", favorite: true }] },
   list_review_threads: { entryId: "a" },
   get_review_thread: { threadId: "t" },

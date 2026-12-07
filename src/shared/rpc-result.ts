@@ -1,4 +1,5 @@
 import { parseAgentContext } from "./agent-context.js";
+import { ROUTE_REASONS } from "./routing.js";
 import type { RpcMethod, RpcResult } from "./rpc-contract.js";
 import { parseSessionExchange } from "./session-exchange.js";
 
@@ -198,6 +199,44 @@ export function isRpcResult<M extends RpcMethod>(
     case "workspaces.activate":
     case "workspaces.delete":
       return session(value) && workspaces(value);
+    case "routing.get":
+    case "routing.setGuide":
+    case "routing.setWorkspace":
+      return (
+        object(value) &&
+        (value.guide === null || text(value.guide)) &&
+        list(
+          value.workspaces,
+          (item) =>
+            workspace(item) &&
+            object(item) &&
+            (item.description === null || text(item.description)) &&
+            list(item.directories, text),
+        )
+      );
+    case "routing.add":
+      return (
+        object(value) &&
+        text(value.activeWorkspaceId) &&
+        (value.guide === null || text(value.guide)) &&
+        list(value.workspaces, workspace) &&
+        (value.suggestion === null ||
+          (object(value.suggestion) &&
+            list(value.suggestion.directories, text))) &&
+        list(
+          value.files,
+          (file) =>
+            object(file) &&
+            text(file.path) &&
+            text(file.workspaceId) &&
+            (ROUTE_REASONS as readonly unknown[]).includes(file.reason) &&
+            list(file.alsoIn, text) &&
+            (file.status === "missing"
+              ? file.entry === undefined
+              : (file.status === "added" || file.status === "existing") &&
+                entry(file.entry)),
+        )
+      );
     case "agentContext.get":
       try {
         parseAgentContext(value);
