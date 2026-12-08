@@ -77,8 +77,8 @@ describe("zatto promotion videos", () => {
   });
 
   test("pins compatible Remotion packages", () => {
-    expect(packageJson.devDependencies.remotion).toBe("4.0.546");
-    expect(packageJson.devDependencies["@remotion/cli"]).toBe("4.0.546");
+    expect(packageJson.devDependencies.remotion).toBe("4.0.548");
+    expect(packageJson.devDependencies["@remotion/cli"]).toBe("4.0.548");
   });
 
   test.each([
