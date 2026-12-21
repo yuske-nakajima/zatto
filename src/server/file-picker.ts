@@ -22,13 +22,11 @@ on error number -128
 end try`;
 
 export type FilePickerResult =
-  | { kind: "selected"; paths: string[] }
-  | { kind: "cancelled" };
+  { kind: "selected"; paths: string[] } | { kind: "cancelled" };
 
 export type PickFiles = () => Promise<FilePickerResult>;
 export type DirectoryPickerResult =
-  | { kind: "selected"; path: string }
-  | { kind: "cancelled" };
+  { kind: "selected"; path: string } | { kind: "cancelled" };
 export type PickDirectory = () => Promise<DirectoryPickerResult>;
 export type RunCommand = (
   executable: string,

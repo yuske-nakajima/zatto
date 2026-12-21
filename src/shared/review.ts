@@ -11,8 +11,7 @@ export const REVIEW_CLIENTS = ["claude", "codex"] as const;
 export type ReviewClient = (typeof REVIEW_CLIENTS)[number];
 
 export type ReviewAuthor =
-  | { kind: "user" }
-  | { kind: "llm"; session?: string; client?: ReviewClient };
+  { kind: "user" } | { kind: "llm"; session?: string; client?: ReviewClient };
 
 /** An image attached to a comment; path is where the server stored it, for LLMs that read local files. */
 export interface ReviewAttachment {
@@ -80,8 +79,7 @@ export interface UnlinkedThread {
 
 /** スレッドをファイルの一節へ移す指定、または本文から外す指定。 */
 export type ReviewLink =
-  | { threadId: string; quote: string }
-  | { threadId: string; detach: true };
+  { threadId: string; quote: string } | { threadId: string; detach: true };
 
 /** 指定 1 件の結果。失敗したスレッドは変わらない。 */
 export type ReviewLinkResult =
