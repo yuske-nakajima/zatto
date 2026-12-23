@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.12.0](https://github.com/yuske-nakajima/zatto/compare/v3.11.0...v3.12.0) (2026-12-23)
+
+
+### Features
+
+* **web:** サイドバーと帯の操作をメニューにまとめる ([#163](https://github.com/yuske-nakajima/zatto/issues/163)) ([d4e75c4](https://github.com/yuske-nakajima/zatto/commit/d4e75c44744eb5c63bf1c755e78c5be870c1fc3a))
+* **web:** 一覧を矢印キーで動けるようにし、文字を読みやすくする ([#165](https://github.com/yuske-nakajima/zatto/issues/165)) ([45dcd05](https://github.com/yuske-nakajima/zatto/commit/45dcd0568ddedb973bbaa98fb909a17966b392a2))
+
+
+### Bug Fixes
+
+* **web:** コメントの消失、切断、狭い画面の不具合を直す ([#162](https://github.com/yuske-nakajima/zatto/issues/162)) ([b445f1c](https://github.com/yuske-nakajima/zatto/commit/b445f1c94f62f0ae22af6272a0fed221f41d876f))
+
 ## [3.11.0](https://github.com/yuske-nakajima/zatto/compare/v3.10.0...v3.11.0) (2026-12-07)
 
 
