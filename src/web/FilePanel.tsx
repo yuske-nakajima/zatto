@@ -7,6 +7,7 @@ import { FilePanelHeader } from "./FilePanelHeader.js";
 import { FilePanelViews } from "./FilePanelViews.js";
 import type { FilePanelView } from "./file-panel-model.js";
 import { useRemoteAccess } from "./remote-access.js";
+import { entryRowKey, useRowNavigation } from "./useRowNavigation.js";
 
 interface FilePanelProps {
   workspaceControls?: ReactNode;
@@ -67,6 +68,10 @@ export function FilePanel({
   const canReorder = (view === "list" || view === "favorites") && !isRemote;
   const visibleEntries =
     view === "favorites" ? orderedFavorites(entries) : entries;
+  const rowNavigation = useRowNavigation(
+    visibleEntries.map(({ id }) => entryRowKey(id)),
+    selectedId,
+  );
   const handleDrop = view === "favorites" ? onDropFavorite : onDrop;
   return (
     <aside className="sidebar">
@@ -85,11 +90,13 @@ export function FilePanel({
           <ol
             className="entry-list"
             aria-label={view === "favorites" ? "Favorite files" : "Files"}
+            {...rowNavigation.listProps}
           >
             {visibleEntries.map((entry, index) => (
               <EntryRow
                 entry={entry}
                 isSelected={entry.id === selectedId}
+                isTabStop={rowNavigation.tabStopKey === entryRowKey(entry.id)}
                 isDragging={canReorder && entry.id === draggedId}
                 isDropTarget={canReorder && entry.id === dropTargetId}
                 key={entry.id}

@@ -14,6 +14,12 @@ import { EntryRow } from "./EntryRow.js";
 import { MoreGlyph } from "./glyphs.js";
 import { Icon } from "./icons.js";
 import { Menu } from "./Menu.js";
+import {
+  directoryRowKey,
+  entryRowKey,
+  rowButtonProps,
+  useRowNavigation,
+} from "./useRowNavigation.js";
 
 interface DirectoryTreeProps {
   entries: Entry[];
@@ -28,6 +34,7 @@ interface DirectoryTreeProps {
 type DirectoryBranchProps = Omit<DirectoryTreeProps, "entries"> & {
   node: DirectoryTreeNode;
   collapsedDirectories: Set<string>;
+  tabStopKey: string | null;
   isRoot?: boolean;
   onToggle: (directory: string) => void;
 };
@@ -61,15 +68,22 @@ export function DirectoryTree({
     });
   }
 
+  const tree = buildDirectoryTree(entries);
+  const { tabStopKey, listProps } = useRowNavigation(
+    tree.flatMap((node) => visibleRowKeys(node, collapsedDirectories)),
+    selectedId,
+  );
+
   return (
     <nav className="entry-list" aria-label="Files by folder">
-      <ul className="directory-tree">
-        {buildDirectoryTree(entries).map((node) => (
+      <ul className="directory-tree" {...listProps}>
+        {tree.map((node) => (
           <DirectoryBranch
             key={node.directory}
             node={node}
             selectedId={selectedId}
             collapsedDirectories={collapsedDirectories}
+            tabStopKey={tabStopKey}
             isRoot
             onToggle={toggleDirectory}
             onSelect={onSelect}
@@ -84,10 +98,26 @@ export function DirectoryTree({
   );
 }
 
+function visibleRowKeys(
+  node: DirectoryTreeNode,
+  collapsedDirectories: ReadonlySet<string>,
+): string[] {
+  const key = directoryRowKey(node.directory);
+  if (collapsedDirectories.has(node.directory)) return [key];
+  return [
+    key,
+    ...node.entries.map(({ id }) => entryRowKey(id)),
+    ...node.children.flatMap((child) =>
+      visibleRowKeys(child, collapsedDirectories),
+    ),
+  ];
+}
+
 function DirectoryBranch({
   node,
   selectedId,
   collapsedDirectories,
+  tabStopKey,
   isRoot = false,
   onToggle,
   onSelect,
@@ -99,6 +129,7 @@ function DirectoryBranch({
   const isExpanded = !collapsedDirectories.has(node.directory);
   const containsSelection = directoryContainsEntry(node, selectedId);
   const entryIds = collectDirectoryEntryIds(node);
+  const isTabStop = tabStopKey === directoryRowKey(node.directory);
   const toggleLabel = `${isExpanded ? "Collapse" : "Expand"} directory ${node.directory}`;
   const branchClassName = [
     "directory-branch",
@@ -110,8 +141,9 @@ function DirectoryBranch({
 
   return (
     <li className={branchClassName}>
-      <div className="directory-heading">
+      <div className="directory-heading" data-row>
         <button
+          {...rowButtonProps(directoryRowKey(node.directory), isTabStop)}
           className="directory-toggle"
           data-status-description="Expand or collapse this folder."
           type="button"
@@ -126,6 +158,7 @@ function DirectoryBranch({
         </button>
         <Menu
           className="directory-actions"
+          isTabStop={isTabStop}
           label={`Actions for folder ${node.directory}`}
           description="Copy the path of this folder or remove its files."
           glyph={<MoreGlyph />}
@@ -151,6 +184,7 @@ function DirectoryBranch({
               grouped
               entry={entry}
               isSelected={entry.id === selectedId}
+              isTabStop={tabStopKey === entryRowKey(entry.id)}
               key={entry.id}
               onSelect={onSelect}
               onCopyPath={onCopyPath}
@@ -164,6 +198,7 @@ function DirectoryBranch({
               node={child}
               selectedId={selectedId}
               collapsedDirectories={collapsedDirectories}
+              tabStopKey={tabStopKey}
               onToggle={onToggle}
               onSelect={onSelect}
               onCopyPath={onCopyPath}

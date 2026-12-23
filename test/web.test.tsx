@@ -467,7 +467,7 @@ describe("App", () => {
     expect(webStyles).toContain("--color-bg-app: var(--color-gray-50)");
     expect(webStyles).toContain("--color-bg-success: var(--color-emerald-500)");
     expect(webStyles).toContain(
-      "--color-text-success: var(--color-emerald-600)",
+      "--color-text-success: var(--color-emerald-700)",
     );
     expect(webStyles).toContain("--spacing-40: 40px");
     expect(webStyles).toContain("--radius-full: 9999px");

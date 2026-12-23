@@ -20,6 +20,8 @@ export interface MenuItem {
 }
 
 interface MenuProps {
+  /** False inside a list whose rows are reached with the arrow keys, except for the current row. */
+  isTabStop?: boolean;
   /** Accessible name of the button, also shown on hover. */
   label: string;
   description: string;
@@ -36,6 +38,7 @@ interface MenuProps {
  * @returns The button and, while open, its menu
  */
 export function Menu({
+  isTabStop = true,
   label,
   description,
   glyph,
@@ -146,6 +149,7 @@ export function Menu({
         ref={triggerRef}
         type="button"
         className="icon-button menu-trigger"
+        tabIndex={isTabStop ? 0 : -1}
         aria-label={label}
         title={label}
         aria-haspopup="menu"

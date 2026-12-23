@@ -85,14 +85,16 @@ describe("built-in documentation design", () => {
       /\.docs-header\s*{[^}]*padding:\s*14px 24px 10px[^}]*border-bottom:\s*1px solid var\(--color-border-subtle\)/s,
     );
     expect(docsStyles).toMatch(
-      /\.docs-eyebrow\s*{[^}]*font-size:\s*9px[^}]*font-weight:\s*600[^}]*letter-spacing:\s*0\.8px/s,
+      /\.docs-eyebrow\s*{[^}]*font-size:\s*var\(--font-size-11\)[^}]*font-weight:\s*600[^}]*letter-spacing:\s*0\.8px/s,
     );
-    expect(docsStyles).toMatch(/\.docs-header h1\s*{[^}]*font-size:\s*16px/s);
+    expect(docsStyles).toMatch(
+      /\.docs-header h1\s*{[^}]*font-size:\s*var\(--font-size-16\)/s,
+    );
     expect(docsStyles).toMatch(
       /\.docs-pages\s*{[^}]*gap:\s*4px[^}]*padding:\s*6px 24px/s,
     );
     expect(docsStyles).toMatch(
-      /\.docs-pages button\s*{[^}]*padding:\s*5px 10px[^}]*font-size:\s*12px/s,
+      /\.docs-pages button\s*{[^}]*padding:\s*5px 10px[^}]*font-size:\s*var\(--font-size-12\)/s,
     );
     expect(docsStyles).toMatch(
       /\.docs-pages button\s*{[^}]*background:\s*transparent/s,
@@ -116,7 +118,7 @@ describe("built-in documentation design", () => {
       /@media \(max-width:\s*520px\)[\s\S]*\.docs-close-label\s*{[^}]*display:\s*none/s,
     );
     expect(docsStyles).toMatch(
-      /@media \(max-width:\s*520px\)[\s\S]*\.docs-close-icon\s*{[^}]*font-size:\s*12px/s,
+      /@media \(max-width:\s*520px\)[\s\S]*\.docs-close-icon\s*{[^}]*font-size:\s*var\(--font-size-12\)/s,
     );
   });
 
@@ -132,10 +134,10 @@ describe("built-in documentation design", () => {
       /\.status-docs-button\s*{[^}]*border:\s*0[^}]*height:\s*24px/s,
     );
     expect(statusStyles).toMatch(
-      /\.status-docs-glyph\s*{[^}]*font-size:\s*9px/s,
+      /\.status-docs-glyph\s*{[^}]*font-size:\s*var\(--font-size-11\)/s,
     );
     expect(statusStyles).toMatch(
-      /\.status-docs-label\s*{[^}]*font-size:\s*10px[^}]*line-height:\s*15px/s,
+      /\.status-docs-label\s*{[^}]*font-size:\s*var\(--font-size-11\)[^}]*line-height:\s*15px/s,
     );
     expect(statusStyles).toMatch(
       /\.status-docs-button\[aria-pressed="true"\]\s*{[^}]*border:\s*1px solid var\(--color-border-accent\)[^}]*background:\s*var\(--color-bg-selected\)/s,

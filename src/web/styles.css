@@ -2,10 +2,19 @@
   --font-sans: Inter, "BIZ UDPGothic", Arial, sans-serif;
   --font-mono:
     "Geist Mono", "BIZ UDPGothic", "SFMono-Regular", Consolas, monospace;
+  --font-size-11: 11px;
+  --font-size-12: 12px;
+  --font-size-13: 13px;
+  --font-size-14: 14px;
+  --font-size-16: 16px;
+  --font-size-18: 18px;
+  --color-amber-400: #facc15;
   --color-amber-500: #f59e0b;
+  --color-amber-800: #92400e;
   --color-black: #000000;
   --color-emerald-500: #10b981;
   --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
   --color-gray-50: #f8fafc;
   --color-gray-100: #f1f5f9;
   --color-gray-200: #e2e8f0;
@@ -26,6 +35,7 @@
   --color-indigo-600: #4f46e5;
   --color-indigo-700: #4338ca;
   --color-red-500: #ef4444;
+  --color-red-700: #b91c1c;
   --color-white: #ffffff;
   --color-bg-accent: var(--color-indigo-600);
   --color-bg-app: var(--color-gray-50);
@@ -46,9 +56,11 @@
   --color-text-accent: var(--color-indigo-600);
   --color-text-inverse: var(--color-white);
   --color-text-primary: var(--color-gray-900);
-  --color-text-secondary: var(--color-gray-500);
-  --color-text-success: var(--color-emerald-600);
-  --color-text-tertiary: var(--color-gray-400);
+  --color-text-danger: var(--color-red-700);
+  --color-text-secondary: var(--color-gray-600);
+  --color-text-success: var(--color-emerald-700);
+  --color-text-tertiary: var(--color-gray-600);
+  --color-text-warning: var(--color-amber-800);
   --spacing-2: 2px;
   --spacing-4: 4px;
   --spacing-6: 6px;
@@ -76,7 +88,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --color-bg-accent: #6366f2;
+    --color-bg-accent: var(--color-indigo-600);
     --color-bg-app: #0f1729;
     --color-bg-hover: #1f293b;
     --color-bg-selected: #262159;
@@ -94,7 +106,10 @@
     --color-text-inverse: #f0f5fa;
     --color-text-primary: #f0f5fa;
     --color-text-secondary: #94a3b8;
-    --color-text-tertiary: #63738c;
+    --color-text-danger: #f87171;
+    --color-text-success: #34d399;
+    --color-text-tertiary: #94a3b8;
+    --color-text-warning: var(--color-amber-400);
   }
 }
 
@@ -125,6 +140,11 @@ button:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--color-indigo-400);
   outline-offset: -2px;
+}
+
+::placeholder {
+  color: var(--color-text-tertiary);
+  opacity: 1;
 }
 
 .visually-hidden {
@@ -212,7 +232,7 @@ button:focus-visible,
 
 .entry-count {
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-12);
 }
 
 .entry-count strong {
@@ -245,7 +265,7 @@ button:focus-visible,
 .view-switcher button {
   position: relative;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   font-weight: 600;
 }
 
@@ -310,13 +330,13 @@ button:focus-visible,
 
 .choice-dialog h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--font-size-18);
 }
 
 .choice-dialog > p {
   margin: var(--spacing-8) 0 var(--spacing-16);
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-13);
   line-height: 1.5;
 }
 
@@ -356,12 +376,12 @@ button:focus-visible,
 }
 
 .choice-dialog-option strong {
-  font-size: 13px;
+  font-size: var(--font-size-13);
 }
 
 .choice-dialog-option small {
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-11);
   line-height: 1.4;
 }
 
@@ -377,7 +397,7 @@ button:focus-visible,
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-md);
   background: var(--color-bg-surface);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   font-weight: 600;
   cursor: pointer;
 }
@@ -403,15 +423,15 @@ button:focus-visible,
 }
 
 .choice-dialog[data-tone="danger"] .choice-dialog-confirm {
-  border-color: var(--color-red-500);
-  background: var(--color-red-500);
+  border-color: var(--color-red-700);
+  background: var(--color-red-700);
   animation: choice-dialog-danger-pulse 1.4s ease-in-out infinite;
 }
 
 .choice-dialog-field {
   display: grid;
   gap: var(--spacing-6);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   font-weight: 600;
 }
 
@@ -422,7 +442,7 @@ button:focus-visible,
   color: var(--color-text-primary);
   background: var(--color-bg-surface);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-13);
   font-weight: 400;
 }
 
@@ -580,7 +600,7 @@ button:focus-visible,
 .entry-copy strong {
   color: var(--color-text-primary);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--font-size-13);
   font-weight: 500;
 }
 
@@ -593,7 +613,7 @@ button:focus-visible,
   margin-top: var(--spacing-2);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--font-size-11);
 }
 
 .entry-actions {
@@ -604,11 +624,11 @@ button:focus-visible,
 }
 
 :where(.entry-row--grouped) .entry-copy strong {
-  font-size: 12px;
+  font-size: var(--font-size-12);
 }
 
 :where(.entry-row--grouped) .entry-copy small {
-  font-size: 9px;
+  font-size: var(--font-size-11);
 }
 
 /* 操作は、指している行・選んだ行・フォーカスのある行だけに出す。キーボードと読み上げには常に渡す */
@@ -711,7 +731,7 @@ button:focus-visible,
 .directory-toggle strong {
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -720,7 +740,7 @@ button:focus-visible,
 .directory-entry-count {
   flex: none;
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-11);
   font-weight: 500;
 }
 
@@ -733,14 +753,14 @@ button:focus-visible,
 
 .empty-list p {
   margin: 0 0 var(--spacing-12);
-  font-size: 13px;
+  font-size: var(--font-size-13);
 }
 
 .empty-list code {
   padding: var(--spacing-6) var(--spacing-8);
   border-radius: var(--radius-md);
   background: var(--color-bg-hover);
-  font-size: 11px;
+  font-size: var(--font-size-11);
 }
 
 .browser-tooltip {
@@ -757,7 +777,7 @@ button:focus-visible,
   box-shadow:
     0 2px 2px rgb(0 0 0 / 10%),
     0 4px 6px rgb(0 0 0 / 25%);
-  font-size: 13px;
+  font-size: var(--font-size-13);
   font-weight: 500;
   pointer-events: none;
   white-space: normal;
@@ -818,7 +838,7 @@ button:focus-visible,
   margin: 0;
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   white-space: nowrap;
 }
 
@@ -838,7 +858,7 @@ button:focus-visible,
 }
 
 .selected-title {
-  font-size: 14px;
+  font-size: var(--font-size-14);
   font-weight: 600;
 }
 
@@ -879,7 +899,7 @@ button:focus-visible,
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-md);
   background: var(--color-bg-sidebar);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   font-weight: 600;
 }
 
@@ -898,7 +918,7 @@ button:focus-visible,
   gap: var(--spacing-4);
   padding: var(--spacing-6) var(--spacing-10);
   border-radius: var(--radius-md);
-  font-size: 11px;
+  font-size: var(--font-size-11);
   font-weight: 600;
 }
 
@@ -915,7 +935,7 @@ button:focus-visible,
 }
 
 .copy-feedback--error {
-  color: var(--color-red-500);
+  color: var(--color-text-danger);
   background: color-mix(in srgb, var(--color-red-500) 8%, transparent);
 }
 
@@ -938,7 +958,7 @@ button:focus-visible,
   border-radius: var(--radius-md);
   background: var(--color-bg-sidebar);
   box-shadow: 0 4px 12px rgb(15 23 42 / 16%);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   transform: translateX(-50%);
 }
 
@@ -967,7 +987,7 @@ button:focus-visible,
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 16px;
+  font-size: var(--font-size-16);
   line-height: 1;
   cursor: pointer;
 }
@@ -1018,7 +1038,7 @@ button:focus-visible,
 }
 
 .empty-viewer strong {
-  font-size: 14px;
+  font-size: var(--font-size-14);
   font-weight: 600;
 }
 
@@ -1027,7 +1047,7 @@ button:focus-visible,
   max-width: 100%;
   margin: var(--spacing-6) 0 0;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   line-height: 1.35;
 }
 
@@ -1038,7 +1058,7 @@ button:focus-visible,
   border: 0;
   border-radius: var(--radius-md);
   background: var(--color-bg-accent);
-  font-size: 12px;
+  font-size: var(--font-size-12);
   font-weight: 700;
   cursor: pointer;
 }
@@ -1056,7 +1076,7 @@ button:focus-visible,
   margin-top: var(--spacing-8);
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--font-size-11);
 }
 
 @media (max-width: 720px) {

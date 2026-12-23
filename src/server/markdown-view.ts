@@ -71,7 +71,8 @@ export function renderMarkdownDocument(
 <link rel="stylesheet" href="${MARKDOWN_VENDOR_ASSETS.darkTheme}" media="(prefers-color-scheme: dark)">
 <style>
 html, body { margin: 0; }
-body { background-color: Canvas; }
+body { background-color: #ffffff; }
+@media (prefers-color-scheme: dark) { body { background-color: #0d1117; } }
 .markdown-body { box-sizing: border-box; min-height: 100vh; max-width: 980px; margin: 0 auto; padding: 32px 45px; }
 .markdown-body pre.mermaid { background: transparent; text-align: center; }
 .markdown-body pre.mermaid:has(.zatto-diagram-error) { text-align: left; }

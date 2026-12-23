@@ -63,12 +63,12 @@ describe("theme assets and contrast", () => {
     );
 
     expect(appStyles).toContain(
-      "--color-text-secondary: var(--color-gray-500)",
+      "--color-text-secondary: var(--color-gray-600)",
     );
     expect(appStyles).toContain("--color-bg-app: var(--color-gray-50)");
     expect(
       contrastRatio(
-        readHexVariable(appStyles, "--color-gray-500"),
+        readHexVariable(appStyles, "--color-gray-600"),
         readHexVariable(appStyles, "--color-gray-50"),
       ),
     ).toBeGreaterThanOrEqual(4.5);
