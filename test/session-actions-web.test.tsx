@@ -2,178 +2,121 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { SessionActions } from "../src/web/SessionActions.js";
+import { WorkspaceControls } from "../src/web/WorkspaceControls.js";
+import { chooseMenuItem } from "./menu-fixture.js";
+
+type Transfer = ComponentProps<typeof WorkspaceControls>["transfer"];
+
+function controls(transfer: Partial<Transfer> = {}) {
+  return (
+    <WorkspaceControls
+      state={{
+        activeWorkspaceId: "default",
+        workspaces: [{ id: "default", name: "Default" }],
+      }}
+      entries={[]}
+      reportError={vi.fn()}
+      transfer={{
+        pending: null,
+        onImport: vi.fn(),
+        onExport: vi.fn(),
+        ...transfer,
+      }}
+      add={{
+        canPickFiles: false,
+        canPickDirectory: false,
+        pending: null,
+        onPickFiles: vi.fn(),
+        onPickDirectory: vi.fn(),
+      }}
+      onClear={vi.fn()}
+    />
+  );
+}
+const trigger = () => screen.getByRole("button", { name: "Workspace actions" });
 
 describe("session actions", () => {
   afterEach(cleanup);
 
-  test("通常時は視覚区切りを挟んでimportとexportを横一列に表示する", () => {
-    const { container } = render(
-      <SessionActions
-        isAvailable
-        pending={null}
-        onImport={vi.fn()}
-        onExport={vi.fn()}
-      />,
-    );
-
+  test("使えない操作を押せない状態で出し、選べるファイルがなければ追加のメニューを出さない", async () => {
+    const user = userEvent.setup();
+    render(controls());
+    await user.click(trigger());
     expect(
-      screen.getByLabelText<HTMLInputElement>("Import workspace file").disabled,
-    ).toBe(false);
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", {
-        name: "Export workspace…",
-      }).disabled,
-    ).toBe(false);
-    const separator = container.querySelector(".session-action-separator");
-    expect(separator?.textContent).toBe("•");
-    expect(separator?.getAttribute("aria-hidden")).toBe("true");
+      screen
+        .getAllByRole<HTMLButtonElement>("menuitem")
+        .map(({ textContent, disabled }) => [textContent, disabled]),
+    ).toEqual([
+      ["New workspace…", false],
+      ["Rename…", false],
+      ["Import…", false],
+      ["Export…", false],
+      ["Remove all files…", true],
+      ["Delete workspace…", true],
+    ]);
+    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull();
   });
 
-  test("初期読込中はspinnerとloadingだけを表示する", () => {
-    const { container } = render(
-      <SessionActions
-        isAvailable={false}
-        pending={null}
-        onImport={vi.fn()}
-        onExport={vi.fn()}
-      />,
-    );
+  test.each([
+    ["import", "Importing…"],
+    ["export", "Exporting…"],
+  ] as const)(
+    "%s中は進行を伝え、取り込みと書き出しを押せなくする",
+    async (pending, label) => {
+      const user = userEvent.setup();
+      const { container } = render(controls({ pending }));
+      expect(screen.getByRole("status").textContent).toBe(label);
+      expect(container.querySelector(".session-action-spinner")).toBeTruthy();
+      await user.click(trigger());
+      for (const name of ["Import…", "Export…"])
+        expect(
+          screen.getByRole<HTMLButtonElement>("menuitem", { name }).disabled,
+        ).toBe(true);
+    },
+  );
 
-    expect(screen.getByRole("status").textContent).toContain("loading…");
-    expect(container.querySelector(".session-action-spinner")).toBeTruthy();
-    expect(screen.queryByLabelText("Import workspace file")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /Export workspace/ }),
-    ).toBeNull();
-  });
-
-  test("import中はspinner付き状態と区切りとdisabled exportを表示する", () => {
-    const { container } = render(
-      <SessionActions
-        isAvailable
-        pending="import"
-        onImport={vi.fn()}
-        onExport={vi.fn()}
-      />,
-    );
-
-    const importing = screen.getByText("Importing…");
-    expect(importing.tagName).toBe("EM");
-    expect(importing.closest("label")?.getAttribute("aria-disabled")).toBe(
-      "true",
-    );
-    expect(container.querySelector(".session-action-spinner")).toBeTruthy();
-    expect(
-      container
-        .querySelector(".session-action-separator")
-        ?.getAttribute("aria-hidden"),
-    ).toBe("true");
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", {
-        name: "Export workspace…",
-      }).disabled,
-    ).toBe(true);
-  });
-
-  test("export中はExporting表示にして両方の操作を無効化する", () => {
-    render(
-      <SessionActions
-        isAvailable
-        pending="export"
-        onImport={vi.fn()}
-        onExport={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("Exporting…")).toBeTruthy();
-    expect(
-      screen.getByLabelText<HTMLInputElement>("Import workspace file").disabled,
-    ).toBe(true);
-  });
-
-  test("importをcancelするとrequestせず同じfileを再選択できる", async () => {
+  test("Importはファイルの選択を開き、cancelしても同じfileを選び直せる", async () => {
     const onImport = vi.fn();
     const user = userEvent.setup();
-    render(
-      <SessionActions
-        isAvailable
-        pending={null}
-        onImport={onImport}
-        onExport={vi.fn()}
-      />,
-    );
+    render(controls({ onImport }));
     const input = screen.getByLabelText<HTMLInputElement>(
       "Import workspace file",
     );
+    const openPicker = vi.spyOn(input, "click");
+    await chooseMenuItem(user, "Workspace actions", "Import…");
+    expect(openPicker).toHaveBeenCalledOnce();
+
     const file = new File(["{}"], "session.json", {
       type: "application/json",
     });
-
     await user.upload(input, file);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onImport).not.toHaveBeenCalled();
-    expect(input).toBe(document.activeElement);
     await user.upload(input, file);
     expect(
       screen.getByRole("dialog", { name: "Import workspace" }),
     ).toBeTruthy();
   });
 
-  test("exportをcancelするとrequestせずtriggerへfocusを戻す", async () => {
+  test("exportをcancelするとrequestせずメニューのボタンへfocusを戻す", async () => {
     const onExport = vi.fn();
     const user = userEvent.setup();
-    render(
-      <SessionActions
-        isAvailable
-        pending={null}
-        onImport={vi.fn()}
-        onExport={onExport}
-      />,
-    );
-    const trigger = screen.getByRole("button", { name: "Export workspace…" });
-
-    await user.click(trigger);
+    render(controls({ onExport }));
+    await chooseMenuItem(user, "Workspace actions", "Export…");
     await user.keyboard("{Escape}");
-
     expect(onExport).not.toHaveBeenCalled();
-    expect(trigger).toBe(document.activeElement);
+    expect(document.activeElement).toBe(trigger());
   });
 
-  test("transfer完了後にtriggerへfocusを戻す", async () => {
-    const user = userEvent.setup();
+  test("exportのあともメニューのボタンへfocusを戻す", async () => {
     const onExport = vi.fn();
-    const { rerender } = render(
-      <SessionActions
-        isAvailable
-        pending={null}
-        onImport={vi.fn()}
-        onExport={onExport}
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "Export workspace…" }));
+    const user = userEvent.setup();
+    render(controls({ onExport }));
+    await chooseMenuItem(user, "Workspace actions", "Export…");
     await user.click(screen.getByRole("button", { name: "Export" }));
-
-    rerender(
-      <SessionActions
-        isAvailable
-        pending="export"
-        onImport={vi.fn()}
-        onExport={onExport}
-      />,
-    );
-    rerender(
-      <SessionActions
-        isAvailable
-        pending={null}
-        onImport={vi.fn()}
-        onExport={onExport}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Export workspace…" })).toBe(
-      document.activeElement,
-    );
+    expect(onExport).toHaveBeenCalledWith("keep");
+    expect(document.activeElement).toBe(trigger());
   });
 });

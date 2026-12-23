@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App } from "../src/web/App.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture, rpcMethod, rpcRequest } from "./rpc-client-fixture.js";
 
 class FakeWebSocket extends EventTarget {
@@ -70,21 +71,10 @@ describe("session exchange web UI", () => {
     render(<App />);
     await screen.findByTitle("Alpha preview");
 
+    await chooseMenuItem(user, "Workspace actions", "Export…");
     expect(
       screen.getByText(/absolute paths and local information/i),
     ).toBeTruthy();
-    const importInput = screen.getByLabelText("Import workspace file");
-    const importLabel = importInput.closest("label");
-    expect(importLabel?.dataset.statusDescription).toBe(
-      "Replace the files of this workspace from a JSON file.",
-    );
-    const exportButton = screen.getByRole("button", {
-      name: "Export workspace…",
-    });
-    expect(exportButton.dataset.statusDescription).toBe(
-      "Download the file list of this workspace as a JSON file.",
-    );
-    await user.click(exportButton);
 
     expect(fetch).not.toHaveBeenCalledWith(
       "/rpc",
@@ -154,10 +144,9 @@ describe("session exchange web UI", () => {
         rpcRequest("session.import", { mode: "replace" }),
       );
     });
-    const importLabel = screen.getByText("Importing…").closest("label");
-    expect(importLabel?.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Importing…")).toBeTruthy();
     expect(
-      importLabel?.classList.contains("session-action-button--disabled"),
+      screen.getByLabelText("Import workspace file").hasAttribute("disabled"),
     ).toBe(true);
     await user.click(screen.getByRole("button", { name: "Hide file panel" }));
     resolveImport?.(Response.json({ entries: importedEntries }));
@@ -201,7 +190,7 @@ describe("session exchange web UI", () => {
     await user.click(screen.getByRole("button", { name: "Import" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Could not import the session.",
+      "Could not import the workspace.",
     );
     expect(screen.getByTitle("Alpha preview")).toBeTruthy();
     await waitFor(() =>

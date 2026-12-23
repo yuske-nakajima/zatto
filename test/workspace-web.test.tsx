@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/web/App.js";
 import { DialogHost } from "../src/web/dialogs.js";
 import { WorkspaceControls } from "../src/web/WorkspaceControls.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture, rpcMethod, rpcRequest } from "./rpc-client-fixture.js";
 
 class Socket extends EventTarget {
@@ -82,7 +83,7 @@ test("switching clears search, selects available entries, and sends clear to the
     (screen.getByRole("combobox", { name: "Workspace" }) as HTMLSelectElement)
       .value,
   ).toBe("research");
-  await user.click(screen.getByRole("button", { name: "Clear all" }));
+  await chooseMenuItem(user, "Workspace actions", "Remove all files…");
   await user.click(await screen.findByRole("button", { name: "Remove all" }));
   expect(fetch).toHaveBeenCalledWith(
     "/rpc",
@@ -113,9 +114,7 @@ test.each([false, true])(
     const user = userEvent.setup();
     render(<App />);
     await screen.findByTitle("One preview");
-    await user.click(
-      screen.getByRole("button", { name: "Add HTML or Markdown files" }),
-    );
+    await chooseMenuItem(user, "Add files", "Add files…");
     update("research");
     await screen.findByTitle("Two preview");
     if (returnToOriginal) {
@@ -145,11 +144,20 @@ test("workspace creation activates its returned ID and deletion requires confirm
       <WorkspaceControls
         state={{ activeWorkspaceId: "default", workspaces: states }}
         reportError={vi.fn()}
+        transfer={{ pending: null, onImport: vi.fn(), onExport: vi.fn() }}
+        add={{
+          canPickFiles: true,
+          canPickDirectory: true,
+          pending: null,
+          onPickFiles: vi.fn(),
+          onPickDirectory: vi.fn(),
+        }}
+        onClear={vi.fn()}
       />
       <DialogHost />
     </>,
   );
-  await user.click(screen.getByRole("button", { name: "New workspace" }));
+  await chooseMenuItem(user, "Workspace actions", "New workspace…");
   const nameField = screen.getByRole("textbox", { name: "Workspace name" });
   expect(nameField).toBe(document.activeElement);
   await user.type(nameField, "Notes{Enter}");
@@ -165,7 +173,7 @@ test("workspace creation activates its returned ID and deletion requires confirm
       rpcRequest("workspaces.activate", { id: "created" }),
     ),
   );
-  await user.click(screen.getByRole("button", { name: "Delete" }));
+  await chooseMenuItem(user, "Workspace actions", "Delete workspace…");
   expect(
     (await screen.findByRole("dialog", { name: "Delete workspace" }))
       .textContent,

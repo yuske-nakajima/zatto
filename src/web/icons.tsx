@@ -5,11 +5,9 @@ import folder from "./assets/icons/folder.svg";
 import gripDefault from "./assets/icons/grip-default.svg";
 import gripAccent from "./assets/icons/grip-vertical.svg";
 import link from "./assets/icons/link.svg";
-import linkAccent from "./assets/icons/link-accent.svg";
 import monitorPlay from "./assets/icons/monitor-play.svg";
 import terminal from "./assets/icons/terminal.svg";
 import trash from "./assets/icons/trash.svg";
-import trashAccent from "./assets/icons/trash-accent.svg";
 
 const iconSources = {
   chevronDown,
@@ -19,11 +17,9 @@ const iconSources = {
   gripAccent,
   gripDefault,
   link,
-  linkAccent,
   monitorPlay,
   terminal,
   trash,
-  trashAccent,
 };
 
 export type IconName = keyof typeof iconSources;

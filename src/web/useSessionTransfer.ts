@@ -74,7 +74,7 @@ export function useSessionTransfer(options: SessionTransferOptions) {
       options.applyImportedEntries(session.entries, mode);
       if (mode === "replace") options.resetSearch();
     } catch {
-      options.setErrorMessage("Could not import the session.");
+      options.setErrorMessage("Could not import the workspace.");
     } finally {
       endTransfer();
     }
@@ -97,7 +97,7 @@ export function useSessionTransfer(options: SessionTransferOptions) {
           : exchange,
       );
     } catch {
-      options.setErrorMessage("Could not export the session.");
+      options.setErrorMessage("Could not export the workspace.");
     } finally {
       endTransfer();
     }

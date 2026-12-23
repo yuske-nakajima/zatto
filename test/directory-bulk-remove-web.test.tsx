@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App } from "../src/web/App.js";
@@ -10,6 +10,7 @@ import {
   collectDirectoryEntryIds,
   type DirectoryTreeNode,
 } from "../src/web/directory-tree-model.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture, rpcMethod, rpcRequest } from "./rpc-client-fixture.js";
 
 class FakeWebSocket extends EventTarget {
@@ -62,21 +63,9 @@ describe("folder session removal", () => {
     const onRemoveEntries = vi.fn();
     renderDirectoryTree(folderEntries, onRemoveEntries);
 
-    const removeButtons = screen.getAllByRole("button", {
-      name: /from the session \(\d+\)$/,
-    });
-    expect(removeButtons).toHaveLength(4);
-    for (const button of removeButtons) {
-      expect(button.dataset.statusDescription).toContain("from this session");
-      expect(button.querySelector('img[data-icon="trash"]')).not.toBeNull();
-    }
     expect(
-      screen
-        .getByRole("button", {
-          name: "Copy directory path /workspace/reports",
-        })
-        .querySelector('img[data-icon="link"]'),
-    ).not.toBeNull();
+      screen.getAllByRole("button", { name: /^Actions for folder / }),
+    ).toHaveLength(4);
     expect(
       screen.getByRole("button", {
         name: "Collapse directory /workspace/reports",
@@ -87,9 +76,11 @@ describe("folder session removal", () => {
         name: "Collapse directory /workspace/reports",
       }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Report" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Actions for Report" }),
+    ).toBeTruthy();
 
-    await user.click(getFolderRemovalButton("/workspace/reports", 2));
+    await removeFolder(user, "/workspace/reports");
 
     expect(onRemoveEntries).toHaveBeenCalledTimes(1);
     expect(onRemoveEntries).toHaveBeenCalledWith(["report", "daily"]);
@@ -105,11 +96,9 @@ describe("folder session removal", () => {
       ],
       onRemoveEntries,
     );
-    const alphaRemove = getFolderRemovalButton("/workspace/alpha/shared", 1);
-    const betaRemove = getFolderRemovalButton("/workspace/beta/shared", 1);
 
-    await user.click(alphaRemove);
-    await user.click(betaRemove);
+    await removeFolder(user, "/workspace/alpha/shared");
+    await removeFolder(user, "/workspace/beta/shared");
 
     expect(onRemoveEntries).toHaveBeenNthCalledWith(1, ["alpha-shared"]);
     expect(onRemoveEntries).toHaveBeenNthCalledWith(2, ["beta-shared"]);
@@ -118,7 +107,7 @@ describe("folder session removal", () => {
   test("cancels before sending a bulk removal request", async () => {
     const fetchMock = mockSessionFetch();
     const user = await renderAppInFolderView();
-    await user.click(getFolderRemovalButton("/workspace/reports", 2));
+    await removeFolder(user, "/workspace/reports");
 
     const dialog = await screen.findByRole("dialog", { name: "Remove files" });
     expect(dialog.textContent).toContain(
@@ -132,7 +121,7 @@ describe("folder session removal", () => {
   test("sends descendant IDs in one JSON request after confirmation", async () => {
     const fetchMock = mockSessionFetch();
     const user = await renderAppInFolderView();
-    await user.click(getFolderRemovalButton("/workspace/reports", 2));
+    await removeFolder(user, "/workspace/reports");
     expect(
       (await screen.findByRole("dialog", { name: "Remove files" })).textContent,
     ).toContain("Remove 2 files from workspace “Default”?");
@@ -148,7 +137,7 @@ describe("folder session removal", () => {
   test("uses singular wording when removing one file", async () => {
     mockSessionFetch();
     const user = await renderAppInFolderView();
-    await user.click(getFolderRemovalButton("/workspace/reports/daily", 1));
+    await removeFolder(user, "/workspace/reports/daily");
 
     expect(
       (await screen.findByRole("dialog", { name: "Remove files" })).textContent,
@@ -160,7 +149,7 @@ describe("folder session removal", () => {
   test("reports a failed bulk removal request", async () => {
     mockSessionFetch(false);
     const user = await renderAppInFolderView();
-    await user.click(getFolderRemovalButton("/workspace/reports", 2));
+    await removeFolder(user, "/workspace/reports");
     await user.click(await screen.findByRole("button", { name: "Remove" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
@@ -206,10 +195,12 @@ async function renderAppInFolderView() {
   return user;
 }
 
-function getFolderRemovalButton(directory: string, count: number) {
-  return screen.getByRole("button", {
-    name: `Remove files in folder ${directory} from the session (${count})`,
-  });
+function removeFolder(user: UserEvent, directory: string) {
+  return chooseMenuItem(
+    user,
+    `Actions for folder ${directory}`,
+    "Remove files in folder…",
+  );
 }
 
 function deleteRequests(fetchMock: ReturnType<typeof vi.fn>) {

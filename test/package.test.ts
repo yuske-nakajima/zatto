@@ -136,15 +136,17 @@ describe("npmパッケージ", () => {
     expect(englishReadme).toContain(
       "add individual `.html`, `.htm`, `.md` or `.markdown` files with",
     );
-    expect(englishReadme).toContain("separate **Add folder…** button");
+    expect(englishReadme).toContain("**Add folder…** in the **+** menu");
     expect(englishReadme).toContain("selected folder only");
     expect(englishReadme).toContain("selected folder and its subfolders");
     expect(englishReadme).toContain("Symbolic links are ignored");
     expect(englishReadme).toContain("session.pickDirectory");
     expect(englishReadme).toContain('"mode":"direct"');
     expect(englishReadme).toContain('"mode":"recursive"');
-    expect(japaneseReadme).toContain("ファイルを追加する場合は、**+ Add**");
-    expect(japaneseReadme).toContain("独立した**Add folder…**ボタン");
+    expect(japaneseReadme).toContain(
+      "ファイルを追加する場合は、**+**メニューの**Add files…**",
+    );
+    expect(japaneseReadme).toContain("**+**メニューの**Add folder…**");
     expect(japaneseReadme).toContain("選択したフォルダー直下のみ");
     expect(japaneseReadme).toContain("子孫フォルダーを含む");
     expect(japaneseReadme).toContain("シンボリックリンクは対象外です");

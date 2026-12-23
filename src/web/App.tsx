@@ -238,6 +238,20 @@ export function App() {
                       state={workspaceState}
                       reportError={setErrorMessage}
                       onView={isRemote ? viewWorkspace : undefined}
+                      transfer={{
+                        pending: sessionTransfer.pending,
+                        onImport: sessionTransfer.importFile,
+                        onExport: sessionTransfer.exportFile,
+                      }}
+                      add={{
+                        canPickFiles: filePicker.available,
+                        canPickDirectory: directoryPicker.available,
+                        pending: pickerControl.pending,
+                        onPickFiles: pickerControl.openFiles,
+                        onPickDirectory: pickerControl.openDirectory,
+                      }}
+                      isFavoritesView={filePanel.view === "favorites"}
+                      onClear={clearEntries}
                     />
                   }
                   entries={entries}
@@ -245,16 +259,10 @@ export function App() {
                   view={filePanel.view}
                   draggedId={entryReordering.draggedId}
                   dropTargetId={entryReordering.dropTargetId}
-                  canPickFiles={filePicker.available}
-                  canPickDirectory={directoryPicker.available}
-                  nativePickerPending={pickerControl.pending}
-                  sessionTransferPending={sessionTransfer.pending}
-                  isSessionLoaded={isSessionLoaded}
                   isSearchVisible={search.isVisible}
                   hasSearchState={search.hasState}
                   searchButtonRef={search.triggerRef}
                   onViewChange={filePanel.setView}
-                  onClear={clearEntries}
                   onSelect={selectEntry}
                   onCopyPath={copyPath}
                   onFavorite={setFavorite}
@@ -267,13 +275,10 @@ export function App() {
                   onDragStart={entryReordering.handleDragStart}
                   onDragEnter={entryReordering.setDropTargetId}
                   onDragEnd={entryReordering.resetDragState}
-                  onDrop={entryReordering.reorderEntries}
-                  onDropFavorite={entryReordering.reorderFavorites}
-                  onPickFiles={pickerControl.openFiles}
-                  onPickDirectory={pickerControl.openDirectory}
+                  onDrop={entryReordering.dropEntry}
+                  onDropFavorite={entryReordering.dropFavorite}
+                  onMove={entryReordering.moveBy}
                   onOpenSearch={openSearch}
-                  onImportSession={sessionTransfer.importFile}
-                  onExportSession={sessionTransfer.exportFile}
                 />
               ) : null
             }

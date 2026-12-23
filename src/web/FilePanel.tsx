@@ -1,23 +1,12 @@
 import type { DragEvent, ReactNode, RefObject } from "react";
 import type { Entry } from "../server/session.js";
 import { orderedFavorites } from "../shared/favorites.js";
-import { AddEntryControls } from "./AddEntryControls.js";
 import { DirectoryTree } from "./DirectoryTree.js";
 import { EntryRow } from "./EntryRow.js";
 import { FilePanelHeader } from "./FilePanelHeader.js";
 import { FilePanelViews } from "./FilePanelViews.js";
 import type { FilePanelView } from "./file-panel-model.js";
 import { useRemoteAccess } from "./remote-access.js";
-import { SessionActions } from "./SessionActions.js";
-import type {
-  DirectoryPickerMode,
-  NativePickerPending,
-} from "./useNativeEntryPicker.js";
-import type {
-  SessionExportOrder,
-  SessionImportMode,
-  SessionTransferPending,
-} from "./useSessionTransfer.js";
 
 interface FilePanelProps {
   workspaceControls?: ReactNode;
@@ -26,16 +15,10 @@ interface FilePanelProps {
   view: FilePanelView;
   draggedId: string | null;
   dropTargetId: string | null;
-  canPickFiles: boolean;
-  canPickDirectory: boolean;
-  nativePickerPending: NativePickerPending;
-  sessionTransferPending: SessionTransferPending;
-  isSessionLoaded: boolean;
   isSearchVisible: boolean;
   hasSearchState: boolean;
   searchButtonRef: RefObject<HTMLButtonElement | null>;
   onViewChange: (view: FilePanelView) => void;
-  onClear: () => void;
   onSelect: (id: string) => void;
   onCopyPath: (path: string) => void;
   onRemove: (id: string) => void;
@@ -47,11 +30,9 @@ interface FilePanelProps {
   onDrop: (id: string) => void;
   /** Favorites で落としたときに、お気に入りの順を並べ替える。 */
   onDropFavorite: (id: string) => void;
-  onPickFiles: () => void;
-  onPickDirectory: (mode: DirectoryPickerMode) => void;
+  /** 表示中の順で、ファイルを 1 つ上 (-1) か下 (1) へ動かす。 */
+  onMove: (id: string, offset: -1 | 1, view: "list" | "favorites") => void;
   onOpenSearch: () => void;
-  onImportSession: (file: File, mode: SessionImportMode) => Promise<void>;
-  onExportSession: (order: SessionExportOrder) => void;
 }
 
 export function FilePanel({
@@ -61,16 +42,10 @@ export function FilePanel({
   view: requestedView,
   draggedId,
   dropTargetId,
-  canPickFiles,
-  canPickDirectory,
-  nativePickerPending,
-  sessionTransferPending,
-  isSessionLoaded,
   isSearchVisible,
   hasSearchState,
   searchButtonRef,
   onViewChange,
-  onClear,
   onSelect,
   onCopyPath,
   onRemove,
@@ -81,11 +56,8 @@ export function FilePanel({
   onDragEnd,
   onDrop,
   onDropFavorite,
-  onPickFiles,
-  onPickDirectory,
+  onMove,
   onOpenSearch,
-  onImportSession,
-  onExportSession,
 }: FilePanelProps) {
   const isRemote = useRemoteAccess();
   // 外の端末ではフォルダの構造を見せないため、Folders を List として表示する
@@ -98,38 +70,8 @@ export function FilePanel({
   const handleDrop = view === "favorites" ? onDropFavorite : onDrop;
   return (
     <aside className="sidebar">
-      <FilePanelHeader />
+      <FilePanelHeader fileCount={entries.length} />
       {workspaceControls}
-      <div className="list-heading">
-        <span className="entry-count">
-          ENTRIES <strong>{entries.length}</strong>
-        </span>
-        {!isRemote && (
-          <div className="list-actions">
-            <AddEntryControls
-              canPickFiles={canPickFiles}
-              canPickDirectory={canPickDirectory}
-              pending={nativePickerPending}
-              onPickFiles={onPickFiles}
-              onPickDirectory={onPickDirectory}
-            />
-            <button
-              className="clear-button"
-              data-status-description={
-                view === "favorites"
-                  ? "Switch to List or Folders to clear this workspace."
-                  : "Remove all files from this session."
-              }
-              type="button"
-              aria-label="Clear all"
-              disabled={entries.length === 0 || view === "favorites"}
-              onClick={onClear}
-            >
-              Clear All
-            </button>
-          </div>
-        )}
-      </div>
       <FilePanelViews
         view={view}
         onViewChange={onViewChange}
@@ -142,9 +84,9 @@ export function FilePanel({
         {view !== "directories" ? (
           <ol
             className="entry-list"
-            aria-label={view === "favorites" ? "Favorite entries" : "Entries"}
+            aria-label={view === "favorites" ? "Favorite files" : "Files"}
           >
-            {visibleEntries.map((entry) => (
+            {visibleEntries.map((entry, index) => (
               <EntryRow
                 entry={entry}
                 isSelected={entry.id === selectedId}
@@ -155,6 +97,15 @@ export function FilePanel({
                 onCopyPath={onCopyPath}
                 onRemove={onRemove}
                 onFavorite={onFavorite}
+                move={
+                  canReorder
+                    ? {
+                        canMoveUp: index > 0,
+                        canMoveDown: index < visibleEntries.length - 1,
+                        onMove: (offset) => onMove(entry.id, offset, view),
+                      }
+                    : undefined
+                }
                 onDragStart={canReorder ? onDragStart : undefined}
                 onDragEnter={canReorder ? onDragEnter : undefined}
                 onDragEnd={onDragEnd}
@@ -192,14 +143,6 @@ export function FilePanel({
           </div>
         )}
       </div>
-      {!isRemote && (
-        <SessionActions
-          isAvailable={isSessionLoaded}
-          pending={sessionTransferPending}
-          onImport={onImportSession}
-          onExport={onExportSession}
-        />
-      )}
     </aside>
   );
 }

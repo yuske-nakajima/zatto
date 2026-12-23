@@ -11,6 +11,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App } from "../src/web/App.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture, rpcRequest } from "./rpc-client-fixture.js";
 
 class FakeWebSocket extends EventTarget {
@@ -130,13 +131,13 @@ describe("built-in documentation view integration", () => {
     await user.click(screen.getByRole("button", { name: "Folders" }));
     expect(screen.getByTitle("Getting started documentation")).toBe(docsFrame);
     await user.click(screen.getByRole("button", { name: "List" }));
-    const entryList = screen.getByRole("list", { name: "Entries" });
+    const entryList = screen.getByRole("list", { name: "Files" });
     expect(
       within(entryList).getAllByRole("button", { name: /^Open / }),
     ).toHaveLength(entries.length);
     expect(within(entryList).queryByText("Docs")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Export workspace…" }));
+    await chooseMenuItem(user, "Workspace actions", "Export…");
     await user.click(screen.getByRole("button", { name: "Export" }));
     expect(fetch).toHaveBeenCalledWith(
       "/rpc",

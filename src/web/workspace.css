@@ -1,39 +1,27 @@
 .workspace-controls {
-  display: grid;
-  gap: 8px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-default);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-4);
+  padding: 0 var(--spacing-8) var(--spacing-8) var(--spacing-12);
 }
-.workspace-controls label {
-  font-size: 12px;
-  font-weight: 600;
-}
+
 .workspace-controls select {
-  width: 100%;
+  height: 30px;
   min-width: 0;
-  padding: 8px;
+  flex: 1;
+  padding: 0 var(--spacing-6);
   border: 1px solid var(--color-border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   color: inherit;
   background: var(--color-bg-surface);
   font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
 }
-.workspace-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.workspace-actions button {
-  font: inherit;
-  font-size: 12px;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--color-border-default);
-  border-radius: 4px;
-  padding: 4px 6px;
-  cursor: pointer;
-}
-.workspace-actions button:disabled {
-  opacity: 0.45;
-  cursor: default;
+
+.workspace-controls .icon-button {
+  width: 28px;
+  height: 28px;
 }

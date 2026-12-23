@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   act,
   cleanup,
@@ -57,6 +59,9 @@ describe("built-in documentation navigation", () => {
     await act(async () => vi.runAllTimersAsync());
 
     const heading = screen.getByRole("heading", { name: "Documentation" });
+    expect(document.querySelector(".app-version")?.textContent).toBe(
+      `v${JSON.parse(readFileSync(resolve("package.json"), "utf8")).version}`,
+    );
     expect(document.activeElement).toBe(heading);
     expect(
       screen

@@ -1,6 +1,4 @@
 .entry-favorite.icon-button {
-  flex: none;
-  padding: 2px;
   color: var(--color-icon-default);
 }
 .entry-favorite[aria-pressed="true"] {

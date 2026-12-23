@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import type { ReviewStates } from "../src/shared/review.js";
 import { App } from "../src/web/App.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture, rpcMethod } from "./rpc-client-fixture.js";
 
 class FakeWebSocket extends EventTarget {
@@ -83,7 +84,7 @@ async function open() {
 describe("コメントが消える操作の確認", () => {
   test("コメントのないファイルは確認せずに外す", async () => {
     const user = await open();
-    await user.click(screen.getByRole("button", { name: "Remove Alpha" }));
+    await chooseMenuItem(user, "Actions for Alpha", "Remove from workspace");
     await waitFor(() => expect(sent("session.remove")).toBe(1));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -95,7 +96,7 @@ describe("コメントが消える操作の確認", () => {
       resolvedThreadCounts: { a: 2, b: 5 },
     };
     const user = await open();
-    await user.click(screen.getByRole("button", { name: "Remove Alpha" }));
+    await chooseMenuItem(user, "Actions for Alpha", "Remove from workspace");
     const dialog = await screen.findByRole("dialog", { name: "Remove file" });
     expect(dialog.textContent).toContain(
       "Remove “Alpha” from workspace “Default”? This also deletes 3 comment threads, which cannot be restored. Files on disk are kept.",
@@ -103,7 +104,7 @@ describe("コメントが消える操作の確認", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(sent("session.remove")).toBe(0);
 
-    await user.click(screen.getByRole("button", { name: "Remove Alpha" }));
+    await chooseMenuItem(user, "Actions for Alpha", "Remove from workspace");
     await user.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() => expect(sent("session.remove")).toBe(1));
   });
@@ -122,7 +123,7 @@ describe("コメントが消える操作の確認", () => {
       ],
     };
     const user = await open();
-    await user.click(screen.getByRole("button", { name: "Remove Alpha" }));
+    await chooseMenuItem(user, "Actions for Alpha", "Remove from workspace");
     expect(
       (await screen.findByRole("dialog", { name: "Remove file" })).textContent,
     ).toContain("The file is under review.");
@@ -131,7 +132,7 @@ describe("コメントが消える操作の確認", () => {
   test("コメントの数を取れないときは外さずにエラーを出し、次の成功で消す", async () => {
     const user = await open();
     statesFail = true;
-    await user.click(screen.getByRole("button", { name: "Remove Alpha" }));
+    await chooseMenuItem(user, "Actions for Alpha", "Remove from workspace");
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Could not remove the file.",
     );
@@ -179,7 +180,7 @@ describe("コメントが消える操作の確認", () => {
   test("エラーは閉じるボタンで消せる", async () => {
     const user = await open();
     statesFail = true;
-    await user.click(screen.getByRole("button", { name: "Remove Alpha" }));
+    await chooseMenuItem(user, "Actions for Alpha", "Remove from workspace");
     await screen.findByRole("alert");
     await user.click(screen.getByRole("button", { name: "Dismiss error" }));
     expect(screen.queryByRole("alert")).toBeNull();

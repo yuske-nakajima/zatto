@@ -11,7 +11,9 @@ import {
   storeCollapsedDirectoryPaths,
 } from "./directory-tree-preferences.js";
 import { EntryRow } from "./EntryRow.js";
+import { MoreGlyph } from "./glyphs.js";
 import { Icon } from "./icons.js";
+import { Menu } from "./Menu.js";
 
 interface DirectoryTreeProps {
   entries: Entry[];
@@ -60,7 +62,7 @@ export function DirectoryTree({
   }
 
   return (
-    <nav className="entry-list" aria-label="Entries by folder">
+    <nav className="entry-list" aria-label="Files by folder">
       <ul className="directory-tree">
         {buildDirectoryTree(entries).map((node) => (
           <DirectoryBranch
@@ -122,26 +124,25 @@ function DirectoryBranch({
           <strong>{node.name}</strong>
           <span className="directory-entry-count">({entryIds.length})</span>
         </button>
-        <span className="directory-actions">
-          <button
-            className="directory-path-copy icon-button"
-            data-status-description="Copy this folder path."
-            type="button"
-            aria-label={`Copy directory path ${node.directory}`}
-            onClick={() => onCopyPath(node.directory)}
-          >
-            <Icon name="link" size={12} />
-          </button>
-          <button
-            className="directory-remove icon-button"
-            data-status-description="Remove files in this folder and its subfolders from this session."
-            type="button"
-            aria-label={`Remove files in folder ${node.directory} from the session (${entryIds.length})`}
-            onClick={() => onRemoveEntries(entryIds)}
-          >
-            <Icon name="trash" size={12} />
-          </button>
-        </span>
+        <Menu
+          className="directory-actions"
+          label={`Actions for folder ${node.directory}`}
+          description="Copy the path of this folder or remove its files."
+          glyph={<MoreGlyph />}
+          items={[
+            {
+              label: "Copy path",
+              description: "Copy this folder path.",
+              onSelect: () => onCopyPath(node.directory),
+            },
+            {
+              label: "Remove files in folder…",
+              description:
+                "Remove files in this folder and its subfolders from the workspace; keep them on disk.",
+              onSelect: () => onRemoveEntries(entryIds),
+            },
+          ]}
+        />
       </div>
       {isExpanded && (
         <ul className="directory-children">

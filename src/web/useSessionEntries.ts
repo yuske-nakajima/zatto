@@ -22,8 +22,7 @@ import {
 import type { SessionImportMode } from "./useSessionTransfer.js";
 import { useViewerSocket } from "./useViewerSocket.js";
 
-const LOAD_FAILURE_MESSAGE = "Could not load the session.";
-const WORKSPACE_LOAD_FAILURE_MESSAGE = "Could not load the workspace.";
+const LOAD_FAILURE_MESSAGE = "Could not load the workspace.";
 
 export function useSessionEntries(
   onSessionUpdate: (workspaceChanged?: boolean) => void,
@@ -221,11 +220,11 @@ export function useSessionEntries(
         resolveSelectedEntryIdAndUpdateUrl(requestedId, workspace.entries),
       );
       setErrorMessage((current) =>
-        current === WORKSPACE_LOAD_FAILURE_MESSAGE ? null : current,
+        current === LOAD_FAILURE_MESSAGE ? null : current,
       );
       return true;
     } catch {
-      setErrorMessage(WORKSPACE_LOAD_FAILURE_MESSAGE);
+      setErrorMessage(LOAD_FAILURE_MESSAGE);
       return false;
     }
   }

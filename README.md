@@ -21,14 +21,17 @@ Browse local HTML and Markdown files together without installing anything.
 npx @yuske-nakajima/zatto file.html
 ```
 
-`zatto` is a local viewer that collects multiple HTML files into one session.
-Use the file panel in the browser to switch between them.
+`zatto` is a local viewer that collects multiple HTML and Markdown files into workspaces.
+Use the file panel in the browser to switch between the files.
 On desktop, drag the divider beside the file panel to adjust its width.
 Double-click the divider to restore the default width.
-In the folder view, removing a folder row removes every open session entry in
-that folder and its descendants. Files and folders remain on disk.
-Each folder row shows the number of open files in that subtree. The preview
-header also removes the selected file from the session.
+The **…** menu of a file row copies its path, moves it up or down, or removes it
+from the workspace. Row buttons appear when you point at the row, select it, or
+reach it with the keyboard, and are always shown on touch screens.
+In the folder view, the **…** menu of a folder copies its path or removes every
+file in that folder and its descendants from the workspace. Files and folders
+remain on disk. Each folder row shows the number of open files in that subtree.
+The **…** menu in the preview header also removes the selected file.
 Removing a file deletes its comments, so zatto asks first when it has any.
 
 In a window up to 720px wide, the file panel and the preview are shown one at a
@@ -36,12 +39,12 @@ time: choosing a file opens its preview, and Back returns to the list.
 
 ## Workspaces
 
-Use **Workspace** above the file list to keep separate named collections.
-**New workspace** creates and selects an empty collection; **Rename** changes
-its name. **Delete** asks for confirmation and leaves files on disk. At least
+Use the workspace selector above the file list to keep separate named collections.
+In the **…** menu beside it, **New workspace…** creates and selects an empty
+collection, and **Rename…** changes its name. **Delete workspace…** asks for confirmation and leaves files on disk. At least
 one workspace must remain.
 
-Each workspace remembers its files and drag-and-drop List order across server
+Each workspace remembers its files and List order across server
 restarts. Existing sessions become **Default**. The active workspace is shared
 by every browser tab and CLI connected to the server: `zatto file.html` adds to
 that workspace. Switching resets search and selects the first available file.
@@ -55,12 +58,12 @@ files retain the version 1 single-collection format.
 Use the star beside a file in **List**, **Folders**, or **Favorites** to keep
 frequently used files close at hand. Stars are saved per workspace and survive
 server restarts. **Favorites** shows starred files in a Favorites order that is
-saved separately from the List; drag to reorder them. Reordering Favorites never
+saved separately from the List; drag them or use **Move up** and **Move down** to reorder. Reordering Favorites never
 changes the List, and a newly starred file is added to the end of the Favorites
 order. Unstarring the previewed file
 keeps its preview open even when it disappears from Favorites.
 
-**Clear All** is disabled in Favorites; switch to
+**Remove all files…** in the workspace **…** menu is disabled in Favorites; switch to
 List or Folders to clear the entire workspace. The Favorites view supports
 keyboard controls, browser history, reload, and the saved file-panel preference.
 Search still searches every file in the workspace.
@@ -79,7 +82,7 @@ npx @yuske-nakajima/zatto
 ```
 
 On macOS, add individual `.html`, `.htm`, `.md` or `.markdown` files with
-**+ Add**, **Select HTML or Markdown files**, or <kbd>Command</kbd>+<kbd>O</kbd>.
+**Add files…** in the **+** menu, **Select HTML or Markdown files**, or <kbd>Command</kbd>+<kbd>O</kbd>.
 
 Markdown files are shown read-only with GitHub-flavored tables, task lists and
 code blocks. Task list checkboxes can be toggled in the preview; only the
@@ -91,7 +94,7 @@ the preview; the choice is saved in the browser. Relative images and links resol
 file's folder. The themes and the diagram renderer are bundled, so no network
 connection is needed.
 
-Use the separate **Add folder…** button to add HTML and Markdown files from a folder. Choose
+Use **Add folder…** in the **+** menu to add HTML and Markdown files from a folder. Choose
 the selected folder only or the selected folder and its subfolders, then select
 a folder in the native macOS dialog. File extensions are matched without
 regard to case, and new entries are added in deterministic relative-path order.
@@ -154,7 +157,7 @@ Replace the open files from a saved session.
 npx @yuske-nakajima/zatto --import saved-session.json
 ```
 
-The file panel also provides **Import workspace…** and **Export workspace…** for the selected workspace.
+The workspace **…** menu also provides **Import…** and **Export…** for the selected workspace.
 For imports, choose whether to replace the file list or merge unregistered
 paths at the end. A replacement selects the first imported file and clears the
 search state. A merge preserves existing entries, selection, and search state.
@@ -425,7 +428,7 @@ runtime records, and reports migration steps without killing the process.
 Saved workspaces, stars, List order and exchange files are retained.
 For an old server on a custom port without a runtime record, add `--port <detected-port>` to that stop command.
 
-Built-in Docs include an offline Changelog; the logo shows the installed version.
+Built-in Docs include an offline Changelog; their header shows the installed version.
 See [architecture and extension guidance](https://github.com/yuske-nakajima/zatto/blob/main/docs/architecture.md) for shared Commands and RPC contracts.
 Agents follow `AGENTS.md` and `.claude/rules/`. Discuss architecture changes with the user before implementing them.
 

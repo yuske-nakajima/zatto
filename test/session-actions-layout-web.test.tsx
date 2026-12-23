@@ -13,16 +13,10 @@ const baseProps = {
   view: "list",
   draggedId: null,
   dropTargetId: null,
-  canPickFiles: false,
-  canPickDirectory: false,
-  nativePickerPending: null,
-  sessionTransferPending: null,
-  isSessionLoaded: true,
   isSearchVisible: false,
   hasSearchState: false,
   searchButtonRef: createRef<HTMLButtonElement>(),
   onViewChange: vi.fn(),
-  onClear: vi.fn(),
   onSelect: vi.fn(),
   onCopyPath: vi.fn(),
   onRemove: vi.fn(),
@@ -32,31 +26,24 @@ const baseProps = {
   onDragEnd: vi.fn(),
   onDrop: vi.fn(),
   onDropFavorite: vi.fn(),
-  onPickFiles: vi.fn(),
-  onPickDirectory: vi.fn(),
+  onMove: vi.fn(),
   onOpenSearch: vi.fn(),
-  onImportSession: vi.fn(),
-  onExportSession: vi.fn(),
 } satisfies ComponentProps<typeof FilePanel>;
 
-describe("session action shelf layout", () => {
+describe("file panel layout", () => {
   afterEach(cleanup);
 
-  test("listとemptyのスクロール領域より後に操作棚を配置する", () => {
-    render(<FilePanel {...baseProps} />);
+  test("listとemptyをスクロール領域に配置する", () => {
+    const { container } = render(<FilePanel {...baseProps} />);
 
-    const actions = screen.getByRole("region", {
-      name: "Workspace file management",
-    });
-    const scrollRegion = actions.previousElementSibling;
-    expect(scrollRegion?.classList).toContain("sidebar-scroll-region");
+    const scrollRegion = container.querySelector(".sidebar-scroll-region");
     expect(scrollRegion?.querySelector(".entry-list")).toBe(
-      screen.getByRole("list", { name: "Entries" }),
+      screen.getByRole("list", { name: "Files" }),
     );
     expect(scrollRegion?.querySelector(".empty-list")).toBeTruthy();
   });
 
-  test("folder treeを操作棚と分離したスクロール領域に配置する", () => {
+  test("folder treeをスクロール領域に配置する", () => {
     render(
       <FilePanel
         {...baseProps}
@@ -74,32 +61,14 @@ describe("session action shelf layout", () => {
 
     expect(
       screen
-        .getByRole("navigation", { name: "Entries by folder" })
+        .getByRole("navigation", { name: "Files by folder" })
         .closest(".sidebar-scroll-region"),
     ).toBeTruthy();
   });
 
-  test("追加操作とdialogを通常のflow contentコンテナに配置する", () => {
-    const { container } = render(
-      <FilePanel {...baseProps} canPickFiles canPickDirectory />,
-    );
-
-    expect(container.querySelector(".list-actions")?.tagName).toBe("DIV");
-  });
-
-  test("220px幅で操作とwarningを折り返し、motion軽減時はspinnerを停止する", () => {
+  test("motion軽減時はspinnerを停止し、dialogを画面全体に重ねる", () => {
     const styles = readFileSync(resolve("src/web/styles.css"), "utf8");
 
-    expect(styles).toMatch(
-      /\.list-heading\s*{[\s\S]*?flex-wrap:\s*wrap[\s\S]*?min-height:\s*42px/,
-    );
-    expect(styles).toMatch(/\.list-actions\s*{[\s\S]*?flex-wrap:\s*wrap/);
-    expect(styles).toMatch(
-      /\.session-action-buttons\s*{[\s\S]*?flex-wrap:\s*wrap/,
-    );
-    expect(styles).toMatch(
-      /\.session-actions\s*>\s*p\s*{[\s\S]*?overflow-wrap:\s*anywhere[\s\S]*?color:\s*var\(--color-text-secondary\)/,
-    );
     expect(styles).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.session-action-spinner\s*{[\s\S]*?animation:\s*none/,
     );
