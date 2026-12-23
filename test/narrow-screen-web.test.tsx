@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App } from "../src/web/App.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture } from "./rpc-client-fixture.js";
 
 const sockets: FakeWebSocket[] = [];
@@ -173,9 +174,8 @@ test("広い画面で作った履歴へ狭い画面で戻ってもプレビュ�
 test("一覧から写した結果は、隠れているプレビューの外に出す", async () => {
   const user = userEvent.setup();
   const { container } = render(<App />);
-  await user.click(
-    await screen.findByRole("button", { name: "Copy file path /work/b.md" }),
-  );
+  await screen.findByRole("button", { name: "Open Bravo" });
+  await chooseMenuItem(user, "Actions for Bravo", "Copy path");
   expect((await screen.findByRole("status")).textContent).toBe("Path copied!");
   expect(container.querySelector(".viewer .copy-feedback")).toBeNull();
 });

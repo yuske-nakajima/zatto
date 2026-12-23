@@ -17,6 +17,8 @@ import "./workspace.css";
 
 interface WorkspaceControlsProps {
   state: WorkspaceState | null;
+  /** 外すファイルがなければ true。 */
+  isEmpty: boolean;
   reportError: (message: string | null) => void;
   /** 指定すると、サーバーの選択を変えずにこの画面だけで切り替え、ワークスペースの管理を隠す。 */
   onView?: (id: string) => void;
@@ -35,6 +37,7 @@ interface WorkspaceControlsProps {
  */
 export function WorkspaceControls({
   state,
+  isEmpty,
   reportError,
   onView,
   transfer,
@@ -166,7 +169,7 @@ export function WorkspaceControls({
                 description: isFavoritesView
                   ? "Switch to List or Folders to remove all files."
                   : "Remove all files from this workspace; keep them on disk.",
-                disabled: entries.length === 0 || isFavoritesView,
+                disabled: isEmpty || isFavoritesView,
                 onSelect: onClear,
               },
               {

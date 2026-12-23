@@ -236,6 +236,7 @@ export function App() {
                   workspaceControls={
                     <WorkspaceControls
                       state={workspaceState}
+                      isEmpty={entries.length === 0}
                       reportError={setErrorMessage}
                       onView={isRemote ? viewWorkspace : undefined}
                       transfer={{

@@ -143,6 +143,7 @@ test("workspace creation activates its returned ID and deletion requires confirm
     <>
       <WorkspaceControls
         state={{ activeWorkspaceId: "default", workspaces: states }}
+        isEmpty
         reportError={vi.fn()}
         transfer={{ pending: null, onImport: vi.fn(), onExport: vi.fn() }}
         add={{

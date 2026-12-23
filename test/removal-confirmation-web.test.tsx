@@ -168,7 +168,7 @@ describe("コメントが消える操作の確認", () => {
     const user = await open();
     serverEntries = [...entries, { ...entries[0], id: "new", title: "New" }];
     states = { ...noReviews, openThreadCounts: { new: 1 } };
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await chooseMenuItem(user, "Workspace actions", "Remove all files…");
     expect(
       (await screen.findByRole("dialog", { name: "Remove all files" }))
         .textContent,

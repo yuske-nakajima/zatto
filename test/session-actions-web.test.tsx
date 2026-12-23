@@ -16,7 +16,7 @@ function controls(transfer: Partial<Transfer> = {}) {
         activeWorkspaceId: "default",
         workspaces: [{ id: "default", name: "Default" }],
       }}
-      entries={[]}
+      isEmpty
       reportError={vi.fn()}
       transfer={{
         pending: null,
