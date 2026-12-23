@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App } from "../src/web/App.js";
 import { rpcFixture } from "./rpc-client-fixture.js";
 
+let socket: FakeWebSocket;
 class FakeWebSocket extends EventTarget {
+  constructor() {
+    super();
+    socket = this;
+  }
   close(): void {}
 }
 
@@ -31,6 +36,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const receive = (message: object) =>
+  act(async () => {
+    socket.dispatchEvent(
+      new MessageEvent("message", { data: JSON.stringify(message) }),
+    );
+  });
 const focused = () => document.activeElement?.getAttribute("aria-label");
 const tabStops = () =>
   [
@@ -68,6 +79,9 @@ test("Tab は一覧で 1 回止まり、次の Tab でその行の操作に入�
   expect(focused()).toBe("Actions for Bravo");
   await user.tab();
   expect(focused()).toBe("Resize file panel");
+  await user.tab();
+  expect(document.activeElement?.closest(".viewer")).toBeTruthy();
+  await user.tab({ shift: true });
   await user.tab({ shift: true });
   await user.tab({ shift: true });
   await user.tab({ shift: true });
@@ -95,4 +109,54 @@ test("Folders では矢印でフォルダーも通り、→ で開き ← で閉
   expect(focused()).toBe("Collapse directory /work/notes");
   await user.keyboard("{ArrowUp}{ArrowRight}{ArrowDown}");
   expect(focused()).toBe("Open Alpha");
+});
+
+test("一覧にいる間に別のファイルが開かれても、いる行の操作へ Tab で移れる", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  (await screen.findByRole("button", { name: "Open Alpha" })).focus();
+  await user.keyboard("{ArrowDown}");
+  await receive({
+    type: "viewer:show",
+    workspaceId: "default",
+    entryId: "c",
+  });
+  expect(screen.getByTitle("Charlie preview")).toBeTruthy();
+  await user.tab();
+  expect(focused()).toBe("Favorite Bravo");
+});
+
+test("一覧の外にいる間に別のファイルが開かれたら、その行から始める", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  (await screen.findByRole("button", { name: "Open Alpha" })).focus();
+  await user.keyboard("{ArrowDown}");
+  screen.getByRole("button", { name: "List" }).focus();
+  await receive({
+    type: "viewer:show",
+    workspaceId: "default",
+    entryId: "c",
+  });
+  expect(tabStops()[0]).toBe("Open Charlie");
+  await receive({
+    type: "viewer:show",
+    workspaceId: "default",
+    entryId: "a",
+  });
+  expect(tabStops()[0]).toBe("Open Alpha");
+});
+
+test("フォーカスのある行が外れたら、入れ替わりに来た行へ移る", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  (await screen.findByRole("button", { name: "Open Alpha" })).focus();
+  await user.keyboard("{ArrowDown}");
+  await receive({ type: "session:update", entries: [entries[0], entries[2]] });
+  expect(focused()).toBe("Open Charlie");
+  await receive({ type: "session:update", entries: [entries[0]] });
+  expect(focused()).toBe("Open Alpha");
+
+  screen.getByRole("button", { name: "List" }).focus();
+  await receive({ type: "session:update", entries: [entries[1]] });
+  expect(focused()).not.toBe("Open Bravo");
 });

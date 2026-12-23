@@ -1,4 +1,11 @@
-import { type FocusEvent, type KeyboardEvent, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** Marks the button that opens a file or a folder, holding the key of its row. */
 const ROW_KEY_ATTRIBUTE = "data-row-key";
@@ -16,28 +23,58 @@ export function directoryRowKey(directory: string): string {
   return `directory:${directory}`;
 }
 
+function rowButtons(list: HTMLElement | null): HTMLElement[] {
+  return [
+    ...(list?.querySelectorAll<HTMLElement>(`[${ROW_KEY_ATTRIBUTE}]`) ?? []),
+  ];
+}
+
+interface FocusedRow {
+  key: string;
+  isInside: boolean;
+  /** Entry shown when focus left the list. */
+  selectedId: string | null;
+}
+
 /**
  * Makes a list a single Tab stop whose rows are reached with the arrow keys.
  * Moving focus does not open a file. The Tab stop is the row focused last, then the selected one, then the first.
+ * When the focused row is removed, focus moves to the row that takes its place.
  * @param rowKeys - Keys of the rendered rows in display order
  * @param selectedId - Entry shown in the preview
- * @returns Key of the row that Tab reaches, and handlers for the list element
+ * @returns Key of the row that Tab reaches, and props for the list element
  */
 export function useRowNavigation(
   rowKeys: readonly string[],
   selectedId: string | null,
 ) {
-  const [focused, setFocused] = useState<{
-    key: string;
-    selectedId: string | null;
-  } | null>(null);
+  const listRef = useRef<HTMLElement | null>(null);
+  const attachList = useCallback((element: HTMLElement | null) => {
+    listRef.current = element;
+  }, []);
+  const [focused, setFocused] = useState<FocusedRow | null>(null);
+  // 一覧から離れている間に別のファイルが開かれたら、フォーカスの跡より選択を優先する
+  if (focused && !focused.isInside && focused.selectedId !== selectedId)
+    setFocused(null);
+
+  const previousKeysRef = useRef(rowKeys);
+  useLayoutEffect(() => {
+    const previousKeys = previousKeysRef.current;
+    previousKeysRef.current = rowKeys;
+    // 行が DOM から消えるときは blur が届かないため、isInside のまま残る
+    if (!focused?.isInside || rowKeys.includes(focused.key)) return;
+    if (document.activeElement && document.activeElement !== document.body)
+      return;
+    const index = Math.max(0, previousKeys.indexOf(focused.key));
+    const nextKey = rowKeys[Math.min(index, rowKeys.length - 1)];
+    rowButtons(listRef.current)
+      .find((button) => button.getAttribute(ROW_KEY_ATTRIBUTE) === nextKey)
+      ?.focus();
+  });
+
   const selectedKey = selectedId === null ? null : entryRowKey(selectedId);
   const tabStopKey =
-    [
-      // 別のファイルが開かれたら、フォーカスの跡より選択を優先する
-      focused?.selectedId === selectedId ? focused.key : null,
-      selectedKey,
-    ].find((key) => key !== null && rowKeys.includes(key)) ??
+    [focused?.key, selectedKey].find((key) => key && rowKeys.includes(key)) ??
     rowKeys[0] ??
     null;
 
@@ -46,7 +83,14 @@ export function useRowNavigation(
       .closest("[data-row]")
       ?.querySelector(`[${ROW_KEY_ATTRIBUTE}]`)
       ?.getAttribute(ROW_KEY_ATTRIBUTE);
-    if (key) setFocused({ key, selectedId });
+    if (key) setFocused({ key, isInside: true, selectedId });
+  }
+
+  function handleBlur(event: FocusEvent<HTMLElement>): void {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    setFocused((current) =>
+      current ? { ...current, isInside: false, selectedId } : null,
+    );
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>): void {
@@ -62,11 +106,7 @@ export function useRowNavigation(
       return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      const rows = [
-        ...event.currentTarget.querySelectorAll<HTMLElement>(
-          `[${ROW_KEY_ATTRIBUTE}]`,
-        ),
-      ];
+      const rows = rowButtons(event.currentTarget);
       rows[
         rows.indexOf(target) + (event.key === "ArrowDown" ? 1 : -1)
       ]?.focus();
@@ -84,6 +124,11 @@ export function useRowNavigation(
 
   return {
     tabStopKey,
-    listProps: { onFocus: handleFocus, onKeyDown: handleKeyDown },
+    listProps: {
+      ref: attachList,
+      onFocus: handleFocus,
+      onBlur: handleBlur,
+      onKeyDown: handleKeyDown,
+    },
   };
 }

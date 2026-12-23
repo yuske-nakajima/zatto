@@ -330,7 +330,7 @@
   color: var(--color-text-accent);
 }
 
-/* 吹き出しの中なので、見出しは本文より少し大きい太字にとどめる */
+/* 吹き出しの中なので、見出しは本文と同じ大きさの太字にし、h1 と h2 だけ少し大きくする */
 .review-markdown :is(h1, h2, h3, h4, h5, h6) {
   margin: 12px 0 6px;
   font-size: var(--font-size-14);
@@ -340,6 +340,18 @@
 
 .review-markdown :is(h1, h2) {
   font-size: var(--font-size-16);
+}
+
+.review-popover--maximized .review-markdown :is(h1, h2) {
+  font-size: var(--font-size-18);
+}
+
+.review-popover--maximized .review-markdown :is(h3, h4, h5, h6) {
+  font-size: var(--font-size-16);
+}
+
+.review-popover--maximized .review-markdown :is(code, table) {
+  font-size: var(--font-size-14);
 }
 
 .review-markdown blockquote {
@@ -747,12 +759,12 @@ span.review-attachment {
 .review-marker--resolved {
   border-color: var(--color-border-default);
   box-shadow: none;
-  opacity: 0.6;
 }
 
 .review-marker--active {
   border-color: rgb(202 138 4);
-  background: rgb(250 204 21 / 30%);
+  /* 印はプレビューの上に重なるため、本文の色が透けないようにする */
+  background: color-mix(in srgb, rgb(250 204 21) 20%, var(--color-bg-surface));
   box-shadow: 0 2px 8px rgb(15 23 42 / 22%);
   opacity: 1;
 }
