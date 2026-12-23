@@ -722,6 +722,12 @@ span.review-attachment {
   color: var(--color-text-secondary);
 }
 
+/* 黄色を重ねた背景では、薄い文字がコントラスト比 4.5 に届かない */
+:is(.review-marker--active, .entry-review-label--active)
+  .review-count--resolved {
+  color: var(--color-text-primary);
+}
+
 .review-count--unlinked {
   color: var(--color-text-secondary);
   font-weight: 400;
