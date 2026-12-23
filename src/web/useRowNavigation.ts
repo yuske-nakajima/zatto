@@ -39,7 +39,7 @@ interface FocusedRow {
 /**
  * Makes a list a single Tab stop whose rows are reached with the arrow keys.
  * Moving focus does not open a file. The Tab stop is the row focused last, then the selected one, then the first.
- * When the focused row is removed, focus moves to the row that takes its place.
+ * When the focused row is removed, focus moves to the row that takes its place; when it is rebuilt, focus returns to it.
  * @param rowKeys - Keys of the rendered rows in display order
  * @param selectedId - Entry shown in the preview
  * @returns Key of the row that Tab reaches, and props for the list element
@@ -62,11 +62,14 @@ export function useRowNavigation(
     const previousKeys = previousKeysRef.current;
     previousKeysRef.current = rowKeys;
     // 行が DOM から消えるときは blur が届かないため、isInside のまま残る
-    if (!focused?.isInside || rowKeys.includes(focused.key)) return;
+    if (!focused?.isInside) return;
     if (document.activeElement && document.activeElement !== document.body)
       return;
+    // Folders では共通の親フォルダーが変わると、残っている行の要素も作り直される
     const index = Math.max(0, previousKeys.indexOf(focused.key));
-    const nextKey = rowKeys[Math.min(index, rowKeys.length - 1)];
+    const nextKey = rowKeys.includes(focused.key)
+      ? focused.key
+      : rowKeys[Math.min(index, rowKeys.length - 1)];
     rowButtons(listRef.current)
       .find((button) => button.getAttribute(ROW_KEY_ATTRIBUTE) === nextKey)
       ?.focus();

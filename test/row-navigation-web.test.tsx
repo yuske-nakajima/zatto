@@ -160,3 +160,18 @@ test("フォーカスのある行が外れたら、入れ替わりに来た行�
   await receive({ type: "session:update", entries: [entries[1]] });
   expect(focused()).not.toBe("Open Bravo");
 });
+
+test("Folders の木が作り直されても、いた行にフォーカスを戻す", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Folders" }));
+  await receive({ type: "session:update", entries: entries.slice(0, 2) });
+  const before = screen.getByRole("button", { name: "Open Bravo" });
+  before.focus();
+  await receive({ type: "session:update", entries });
+  const after = screen.getByRole("button", { name: "Open Bravo" });
+  expect(after).not.toBe(before);
+  expect(document.activeElement).toBe(after);
+  await user.keyboard("{ArrowUp}");
+  expect(focused()).toBe("Open Alpha");
+});
