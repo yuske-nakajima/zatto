@@ -108,6 +108,8 @@ export function Menu({
       closeToTrigger();
       return;
     }
+    // Command+O など、画面全体のキー操作はそのまま通す
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     // 検索などの Escape や、一覧の矢印キーには渡さない
     event.stopPropagation();
     if (event.key === "Escape") {

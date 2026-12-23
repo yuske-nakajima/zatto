@@ -68,3 +68,16 @@ test.each([
   expect(screen.queryByRole("menu")).toBeNull();
   expect(onSelect).not.toHaveBeenCalled();
 });
+
+test("画面全体のキー操作は、開いていても通す", async () => {
+  const user = userEvent.setup();
+  const onKeyDown = vi.fn();
+  window.addEventListener("keydown", onKeyDown);
+  await user.click(trigger());
+  fireEvent.keyDown(screen.getByRole("menuitem", { name: "First" }), {
+    key: "o",
+    metaKey: true,
+  });
+  window.removeEventListener("keydown", onKeyDown);
+  expect(onKeyDown).toHaveBeenCalledOnce();
+});
