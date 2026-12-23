@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App } from "../src/web/App.js";
@@ -31,6 +37,12 @@ let methods: string[];
 /** "ok" 以外では、session.get が失敗する。 */
 let sessionStatus: "ok" | 500 | 401;
 let isRemote: boolean;
+/** 見ているワークスペースの取り直しへの応答。 */
+let viewedStatus: number;
+const workspaces = [
+  { id: "default", name: "Default" },
+  { id: "w2", name: "Second" },
+];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -39,6 +51,7 @@ beforeEach(() => {
   entries = [alpha, bravo];
   sessionStatus = "ok";
   isRemote = false;
+  viewedStatus = 200;
   window.history.replaceState(null, "", "/?entry=b");
   window.localStorage.clear();
   vi.stubGlobal("WebSocket", FakeWebSocket);
@@ -47,10 +60,17 @@ beforeEach(() => {
     vi.fn(
       rpcFixture(async (method) => {
         methods.push(String(method));
+        if (method === "workspaces.get")
+          return viewedStatus === 200
+            ? Response.json({ id: "w2", name: "Second", entries: [charlie] })
+            : new Response(null, { status: viewedStatus });
         if (method !== "session.get")
           return new Response(null, { status: 204 });
         return sessionStatus === "ok"
-          ? Response.json({ entries, ...(isRemote && { access: "remote" }) })
+          ? Response.json({
+              entries,
+              ...(isRemote && { access: "remote", workspaces }),
+            })
           : new Response(null, { status: sessionStatus });
       }),
     ),
@@ -211,7 +231,7 @@ test("外の端末のリンクが切れたら、再試行をやめて開き直�
   expect(screen.queryByText(/Link expired/)).toBeNull();
 });
 
-test("切断中に開いたプレビューは、つながったら読み直す", async () => {
+test("読み込めなかったプレビューだけを、つながったら読み直す", async () => {
   render(<App />);
   await advance(0);
   await emit("open");
@@ -220,13 +240,68 @@ test("切断中に開いたプレビューは、つながったら読み直す",
     screen.getByRole("button", { name: "Open Alpha" }).click();
   });
   const failed = screen.getByTitle("Alpha preview");
+  Object.defineProperty(failed, "contentDocument", { value: null });
+  fireEvent.load(failed);
   await advance(1000);
   await emit("open");
   const reloaded = screen.getByTitle("Alpha preview");
   expect(reloaded).not.toBe(failed);
 
+  fireEvent.load(reloaded);
   await emit("close");
+  await act(async () => {
+    screen.getByRole("button", { name: "Open Bravo" }).click();
+  });
+  const loaded = screen.getByTitle("Bravo preview");
+  fireEvent.load(loaded);
   await advance(1000);
   await emit("open");
-  expect(screen.getByTitle("Alpha preview")).toBe(reloaded);
+  expect(screen.getByTitle("Bravo preview")).toBe(loaded);
+});
+
+test("プレビューの本文を押したタブを、最後に見たタブとして扱う", async () => {
+  render(<App />);
+  await advance(0);
+  await emit("open");
+  const frame = screen.getByTitle<HTMLIFrameElement>("Bravo preview");
+  fireEvent.load(frame);
+  window.localStorage.setItem("zatto:last-focused-tab", "another-tab");
+  frame.contentWindow?.dispatchEvent(new Event("focus"));
+  await emit("close");
+  methods.length = 0;
+  await advance(1000);
+  await emit("open");
+  expect(methods).toContain("agentContext.set");
+});
+
+test("待つ間に届いた通知の取り直しに失敗したら、切断として扱う", async () => {
+  isRemote = true;
+  render(<App />);
+  await advance(0);
+  await emit("open");
+  await act(async () => {
+    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+      target: { value: "w2" },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await emit("close");
+  await advance(1000);
+  viewedStatus = 500;
+  await act(async () => {
+    const socket = sockets.at(-1);
+    socket?.dispatchEvent(new Event("open"));
+    socket?.dispatchEvent(
+      new MessageEvent("message", {
+        data: JSON.stringify({
+          type: "session:update",
+          entries,
+          activeWorkspaceId: "default",
+          workspaces,
+        }),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(screen.getByText("Disconnected. Reconnecting…")).toBeTruthy();
 });

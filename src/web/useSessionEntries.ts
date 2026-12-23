@@ -189,6 +189,8 @@ export function useSessionEntries(
     },
   );
 
+  const applyingRef = useRef<Promise<boolean>>(Promise.resolve(true));
+
   function handleSocketMessage(event: MessageEvent): void {
     const message = parseServerMessage(event.data);
     if (!message) {
@@ -196,7 +198,7 @@ export function useSessionEntries(
     }
     publishServerMessage(message);
     if (message.type === "session:update") {
-      void applySession(message);
+      applyingRef.current = applySession(message);
       return;
     }
     if (message.type === "file:changed") {
@@ -255,9 +257,14 @@ export function useSessionEntries(
     setPickerCapabilities(readNativePickerCapabilities(session));
     setServerInstanceId(session.serverIdentity?.instanceId ?? null);
     // 待つ間に届いた通知のほうが新しい
-    const isApplied =
-      updateVersion !== socketUpdateRef.current ||
-      (await applySession(session));
+    if (updateVersion === socketUpdateRef.current)
+      applyingRef.current = applySession(session);
+    let applying: Promise<boolean>;
+    let isApplied: boolean;
+    do {
+      applying = applyingRef.current;
+      isApplied = await applying;
+    } while (applying !== applyingRef.current);
     if (!isApplied) throw new Error("The viewed workspace is out of date");
     setIsLoaded(true);
     setConnectionVersion((current) => current + 1);
@@ -283,16 +290,14 @@ export function useSessionEntries(
     isAccessExpired,
   });
 
-  // 切断中に読み込んだプレビューは、ブラウザーの接続エラーになっている
-  const isFrameLoadedOfflineRef = useRef(false);
-  const recordFrameLoad = useEffectEvent(() => {
-    isFrameLoadedOfflineRef.current = connection !== "connected";
-  });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: どちらかが変わるとプレビューを読み込む
-  useEffect(() => recordFrameLoad(), [selectedId, reloadVersion]);
+  // WebSocket が切れていてもファイルは読めることがあるため、読めなかったプレビューだけを読み直す
+  const isPreviewFailedRef = useRef(false);
+  function recordPreviewLoad(isLoaded: boolean): void {
+    isPreviewFailedRef.current = !isLoaded;
+  }
   useEffect(() => {
-    if (connection !== "connected" || !isFrameLoadedOfflineRef.current) return;
-    isFrameLoadedOfflineRef.current = false;
+    if (connection !== "connected" || !isPreviewFailedRef.current) return;
+    isPreviewFailedRef.current = false;
     setReloadVersion((current) => current + 1);
   }, [connection]);
 
@@ -308,6 +313,7 @@ export function useSessionEntries(
     selectedId,
     selectEntry,
     reloadVersion,
+    recordPreviewLoad,
     searchVersion,
     connectionVersion,
     connection,

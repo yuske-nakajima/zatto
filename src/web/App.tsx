@@ -42,6 +42,7 @@ export function App() {
     selectedId,
     selectEntry: selectSessionEntry,
     reloadVersion,
+    recordPreviewLoad,
     searchVersion,
     connectionVersion,
     connection,
@@ -282,6 +283,7 @@ export function App() {
                 docs={docs}
                 selectedEntry={selectedEntry}
                 reloadVersion={reloadVersion}
+                onPreviewLoad={recordPreviewLoad}
                 isFilePanelVisible={filePanel.isVisible}
                 isCovered={isPreviewCovered}
                 copyFeedback={isPreviewCovered ? null : copyFeedback}

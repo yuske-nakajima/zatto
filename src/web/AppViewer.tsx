@@ -13,6 +13,7 @@ interface AppViewerProps {
   docs: DocsNavigation;
   selectedEntry: Entry | null;
   reloadVersion: number;
+  onPreviewLoad: (isLoaded: boolean) => void;
   isFilePanelVisible: boolean;
   isCovered: boolean;
   copyFeedback: CopyFeedback | null;
@@ -35,6 +36,7 @@ export function AppViewer({
   docs,
   selectedEntry,
   reloadVersion,
+  onPreviewLoad,
   isFilePanelVisible,
   isCovered,
   copyFeedback,
@@ -68,6 +70,7 @@ export function AppViewer({
         searchQuery={search.query}
         selectedEntry={selectedEntry}
         reloadVersion={reloadVersion}
+        onPreviewLoad={onPreviewLoad}
         isFilePanelVisible={isFilePanelVisible}
         copyFeedback={copyFeedback}
         canPickFiles={canPickFiles}
