@@ -1201,8 +1201,18 @@ button:focus-visible,
     grid-template-rows: minmax(0, 1fr);
   }
 
+  .app-shell > .sidebar,
+  .app-shell > .viewer {
+    grid-area: 1 / 1;
+  }
+
+  /* display: none にすると、裏で読み込む図の寸法が 0 になり、一覧のスクロール位置も消える */
   .app-shell:not(.app-shell--panel-hidden, .app-shell--main-view) > .viewer,
-  .app-shell--main-view > .sidebar,
+  .app-shell--panel-hidden > .sidebar,
+  .app-shell--main-view > .sidebar {
+    visibility: hidden;
+  }
+
   .sidebar-resize-handle,
   .search-header .file-panel-toggle {
     display: none;

@@ -43,7 +43,7 @@ export function App() {
     reloadVersion,
     searchVersion,
     connectionVersion,
-    isDisconnected,
+    connection,
     errorMessage,
     setErrorMessage,
     filePicker,
@@ -195,7 +195,7 @@ export function App() {
           isDocsVisible={docs.isVisible}
           docsButtonRef={docs.triggerRef}
           onToggleDocs={toggleDocs}
-          isDisconnected={isDisconnected}
+          connection={connection}
           activity={
             isRemote ? null : (
               <ReviewStatusBar
@@ -223,7 +223,8 @@ export function App() {
               />
             }
             filePanel={
-              filePanel.isVisible ? (
+              // 狭い画面では、一覧に戻ったときにスクロール位置が残るよう、隠している間も描画する
+              filePanel.isVisible || filePanel.isNarrow ? (
                 <FilePanel
                   workspaceControls={
                     <WorkspaceControls

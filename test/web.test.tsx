@@ -465,7 +465,7 @@ describe("App", () => {
 
   test("狭い画面では一覧とプレビューの片方だけを出す", () => {
     expect(webStyles).toMatch(
-      /@media \(max-width: 720px\)[\s\S]*?\.app-shell:not\(\.app-shell--panel-hidden, \.app-shell--main-view\) > \.viewer,\s*\.app-shell--main-view > \.sidebar,[^{]*{[^}]*display:\s*none/,
+      /@media \(max-width: 720px\)[\s\S]*?\.app-shell:not\(\.app-shell--panel-hidden, \.app-shell--main-view\) > \.viewer,\s*\.app-shell--panel-hidden > \.sidebar,\s*\.app-shell--main-view > \.sidebar {[^}]*visibility:\s*hidden/,
     );
   });
 

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Entry } from "../server/session.js";
 import type { WorkspaceState } from "../server/workspace-state.js";
-import { rpcCall } from "../shared/rpc-client.js";
+import { RpcHttpError, rpcCall } from "../shared/rpc-client.js";
 import {
   type NativePickerCapabilities,
   readNativePickerCapabilities,
@@ -158,13 +158,18 @@ export function useSessionEntries(
     setSelectedId(resolveSelectedEntryIdAndUpdateUrl(null, importedEntries));
   }
 
+  /** Resolves to false when the workspace being viewed could not be loaded. */
   const applySession = useEffectEvent(
-    (session: { entries: Entry[] } & Partial<WorkspaceState>): void => {
+    (
+      session: { entries: Entry[] } & Partial<WorkspaceState>,
+    ): Promise<boolean> => {
       socketUpdateRef.current += 1;
       const workspaceChanged = applyWorkspace(session);
       onSessionUpdate(workspaceChanged);
       setSearchVersion((current) => current + 1);
-      const requestedId = workspaceChanged ? null : selectedId;
+      // 最初の読み込みが済むまでは、開くファイルの指定が URL にしかない
+      const currentId = isLoaded ? selectedId : readSelectedEntryIdFromUrl();
+      const requestedId = workspaceChanged ? null : currentId;
       const shownId = workspaceIdRef.current;
       if (
         remoteRef.current &&
@@ -173,13 +178,13 @@ export function useSessionEntries(
         shownId !== session.activeWorkspaceId
       ) {
         // 通知は選択中のワークスペースの中身なので、見ているワークスペースは取り直す
-        void showWorkspaceEntries(shownId, requestedId);
-        return;
+        return showWorkspaceEntries(shownId, requestedId);
       }
       setEntries(session.entries);
       setSelectedId(
         resolveSelectedEntryIdAndUpdateUrl(requestedId, session.entries),
       );
+      return Promise.resolve(true);
     },
   );
 
@@ -190,7 +195,7 @@ export function useSessionEntries(
     }
     publishServerMessage(message);
     if (message.type === "session:update") {
-      applySession(message);
+      void applySession(message);
       return;
     }
     if (message.type === "file:changed") {
@@ -204,16 +209,18 @@ export function useSessionEntries(
   async function showWorkspaceEntries(
     id: string,
     requestedId: string | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const workspace = await rpcCall("workspaces.get", { id });
-      if (workspaceIdRef.current !== id) return;
+      if (workspaceIdRef.current !== id) return true;
       setEntries(workspace.entries);
       setSelectedId(
         resolveSelectedEntryIdAndUpdateUrl(requestedId, workspace.entries),
       );
+      return true;
     } catch {
       setErrorMessage("Could not load the workspace.");
+      return false;
     }
   }
 
@@ -234,31 +241,42 @@ export function useSessionEntries(
 
   /** Reloads what was missed while disconnected, keeping the open file when it is still registered. */
   async function reloadAfterReconnect(): Promise<void> {
-    setConnectionVersion((current) => current + 1);
     const updateVersion = socketUpdateRef.current;
+    const session = await rpcCall("session.get", {});
+    if (session.access === "remote" && !remoteRef.current) {
+      remoteRef.current = true;
+      viewedWorkspaceIdRef.current = readRemoteWorkspaceId();
+      setIsRemote(true);
+    }
+    setPickerCapabilities(readNativePickerCapabilities(session));
+    setServerInstanceId(session.serverIdentity?.instanceId ?? null);
+    // 待つ間に届いた通知のほうが新しい
+    const isApplied =
+      updateVersion !== socketUpdateRef.current ||
+      (await applySession(session));
+    if (!isApplied) throw new Error("The viewed workspace is out of date");
+    setIsLoaded(true);
+    setConnectionVersion((current) => current + 1);
+    setErrorMessage((current) =>
+      current === LOAD_FAILURE_MESSAGE ? null : current,
+    );
+  }
+
+  /** 外の端末のトークンは、サーバーを起動するたびに替わる。 */
+  async function isAccessExpired(): Promise<boolean> {
+    if (!remoteRef.current) return false;
     try {
-      const session = await rpcCall("session.get", {});
-      if (session.access === "remote" && !remoteRef.current) {
-        remoteRef.current = true;
-        viewedWorkspaceIdRef.current = readRemoteWorkspaceId();
-        setIsRemote(true);
-      }
-      setPickerCapabilities(readNativePickerCapabilities(session));
-      setServerInstanceId(session.serverIdentity?.instanceId ?? null);
-      // 待つ間に届いた通知のほうが新しい
-      if (updateVersion === socketUpdateRef.current) applySession(session);
-      setIsLoaded(true);
-      setErrorMessage((current) =>
-        current === LOAD_FAILURE_MESSAGE ? null : current,
-      );
-    } catch {
-      setErrorMessage(LOAD_FAILURE_MESSAGE);
+      await rpcCall("session.get", {});
+      return false;
+    } catch (error) {
+      return error instanceof RpcHttpError && error.status === 401;
     }
   }
 
-  const { isDisconnected } = useViewerSocket({
+  const connection = useViewerSocket({
     onMessage: handleSocketMessage,
-    onReconnect: () => void reloadAfterReconnect(),
+    onReconnect: reloadAfterReconnect,
+    isAccessExpired,
   });
 
   return {
@@ -275,7 +293,7 @@ export function useSessionEntries(
     reloadVersion,
     searchVersion,
     connectionVersion,
-    isDisconnected,
+    connection,
     errorMessage,
     setErrorMessage,
     filePicker: pickerCapabilities.files,

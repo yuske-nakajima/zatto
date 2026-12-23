@@ -5,3 +5,14 @@ const NARROW_SCREEN_QUERY = "(max-width: 720px)";
 export function isNarrowScreen(): boolean {
   return window.matchMedia?.(NARROW_SCREEN_QUERY).matches ?? false;
 }
+
+/**
+ * Calls back whenever the window crosses the narrow-screen width.
+ * @param onChange - Called without the new state; read it with isNarrowScreen
+ * @returns Function that stops the subscription
+ */
+export function subscribeNarrowScreen(onChange: () => void): () => void {
+  const query = window.matchMedia?.(NARROW_SCREEN_QUERY);
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}

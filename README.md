@@ -289,7 +289,7 @@ npx @yuske-nakajima/zatto --host 100.64.0.1
 ```
 
 On start, the command prints a URL with a token to standard error. Open it once on the other device; the browser remembers the token.
-The token changes each time the server starts. `0.0.0.0` listens on every address and prints a URL for each one.
+The token changes each time the server starts, and devices using the previous URL show that the link expired. `0.0.0.0` listens on every address and prints a URL for each one.
 `--host` does not apply to a server that is already running; stop it with `--stop` and start it again.
 
 Other devices can only view files.

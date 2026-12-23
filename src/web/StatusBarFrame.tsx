@@ -5,6 +5,7 @@ import {
   type RefObject,
   useState,
 } from "react";
+import type { ConnectionState } from "./useViewerSocket.js";
 
 interface StatusBarFrameProps {
   children: ReactNode;
@@ -13,8 +14,8 @@ interface StatusBarFrameProps {
   onToggleDocs: () => void;
   /** Shown next to the Docs button, such as what reviewing LLMs are doing. */
   activity?: ReactNode;
-  /** Whether the server connection is lost and being retried. */
-  isDisconnected?: boolean;
+  /** State of the server connection; anything but "connected" replaces the activity. */
+  connection?: ConnectionState;
 }
 
 const DEFAULT_DESCRIPTION = "";
@@ -31,7 +32,7 @@ export function StatusBarFrame({
   docsButtonRef,
   onToggleDocs,
   activity,
-  isDisconnected = false,
+  connection = "connected",
 }: StatusBarFrameProps) {
   const [description, setDescription] = useState(DEFAULT_DESCRIPTION);
   const docsDescription = isDocsVisible
@@ -78,9 +79,11 @@ export function StatusBarFrame({
             </span>
             <span className="status-docs-label">Docs</span>
           </button>
-          {isDisconnected ? (
+          {connection !== "connected" ? (
             <span className="status-connection" role="status">
-              Disconnected. Reconnecting…
+              {connection === "expired"
+                ? "Link expired. Open the new link shown by zatto."
+                : "Disconnected. Reconnecting…"}
             </span>
           ) : (
             activity

@@ -19,6 +19,7 @@ import {
 
 interface ResizableLayoutProps {
   isFilePanelVisible: boolean;
+  /** 狭い画面で隠している間も渡される。null なら描画しない。 */
   filePanel: ReactNode;
   viewer: ReactNode;
   /** 検索かドキュメントを表示しているとき true。狭い画面では、開いているファイルパネルより優先して見せる。 */
@@ -66,7 +67,7 @@ export function ResizableLayout({
         .join(" ")}
       style={style}
     >
-      {isFilePanelVisible && (
+      {filePanel && (
         <>
           {filePanel}
           <SidebarResizeHandle

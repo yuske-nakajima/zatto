@@ -28,12 +28,17 @@ const charlie: Entry = { ...alpha, id: "c", title: "Charlie" };
 
 let entries: Entry[];
 let methods: string[];
+/** "ok" 以外では、session.get が失敗する。 */
+let sessionStatus: "ok" | 500 | 401;
+let isRemote: boolean;
 
 beforeEach(() => {
   vi.useFakeTimers();
   sockets.length = 0;
   methods = [];
   entries = [alpha, bravo];
+  sessionStatus = "ok";
+  isRemote = false;
   window.history.replaceState(null, "", "/?entry=b");
   window.localStorage.clear();
   vi.stubGlobal("WebSocket", FakeWebSocket);
@@ -42,9 +47,11 @@ beforeEach(() => {
     vi.fn(
       rpcFixture(async (method) => {
         methods.push(String(method));
-        return method === "session.get"
-          ? Response.json({ entries })
-          : new Response(null, { status: 204 });
+        if (method !== "session.get")
+          return new Response(null, { status: 204 });
+        return sessionStatus === "ok"
+          ? Response.json({ entries, ...(isRemote && { access: "remote" }) })
+          : new Response(null, { status: sessionStatus });
       }),
     ),
   );
@@ -54,6 +61,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const advance = (ms: number) =>
@@ -129,4 +137,79 @@ test("画面を閉じたあとはつなぎ直さない", async () => {
   unmount();
   await advance(60_000);
   expect(sockets).toHaveLength(1);
+});
+
+test("最初の読み込みに失敗しても、つながったら URL で指定したファイルを開く", async () => {
+  sessionStatus = 500;
+  render(<App />);
+  await advance(0);
+  await emit("close");
+  sessionStatus = "ok";
+  await advance(1000);
+  await emit("open");
+  expect(screen.getByTitle("Bravo preview")).toBeTruthy();
+  expect(window.location.search).toBe("?entry=b");
+});
+
+test("つながっても取り直しに失敗したら、成功するまで切断として扱う", async () => {
+  render(<App />);
+  await advance(0);
+  await emit("close");
+  entries = [alpha, bravo, charlie];
+  sessionStatus = 500;
+  await advance(1000);
+  await emit("open");
+  expect(screen.getByText("Disconnected. Reconnecting…")).toBeTruthy();
+
+  sessionStatus = "ok";
+  await advance(2000);
+  expect(sockets).toHaveLength(3);
+  await emit("open");
+  expect(screen.queryByText("Disconnected. Reconnecting…")).toBeNull();
+  expect(screen.getByRole("button", { name: "Open Charlie" })).toBeTruthy();
+});
+
+test("裏のタブは、つなぎ直しても開いているファイルを送らない", async () => {
+  render(<App />);
+  await advance(0);
+  await emit("open");
+  const visibility = vi
+    .spyOn(document, "visibilityState", "get")
+    .mockReturnValue("hidden");
+  await emit("close");
+  methods.length = 0;
+  await advance(1000);
+  await emit("open");
+  expect(methods).toContain("session.get");
+  expect(methods).not.toContain("agentContext.set");
+
+  visibility.mockReturnValue("visible");
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(methods).toContain("agentContext.set");
+});
+
+test("外の端末のリンクが切れたら、再試行をやめて開き直しを案内する", async () => {
+  isRemote = true;
+  render(<App />);
+  await advance(0);
+  await emit("open");
+  sessionStatus = 401;
+  await emit("close");
+  await advance(1000);
+  await emit("close");
+  expect(
+    screen.getByText("Link expired. Open the new link shown by zatto."),
+  ).toBeTruthy();
+  const count = sockets.length;
+  await advance(120_000);
+  expect(sockets).toHaveLength(count);
+
+  sessionStatus = "ok";
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await emit("open");
+  expect(screen.queryByText(/Link expired/)).toBeNull();
 });

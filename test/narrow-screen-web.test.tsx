@@ -21,13 +21,28 @@ const entries: Entry[] = [
   { id: "b", title: "Bravo", absPath: "/work/b.md", addedAt: 2 },
 ];
 
+let isNarrow: boolean;
+const widthListeners = new Set<() => void>();
+function resizeTo(width: "narrow" | "wide"): void {
+  act(() => {
+    isNarrow = width === "narrow";
+    for (const listener of widthListeners) listener();
+  });
+}
+
 beforeEach(() => {
   sockets.length = 0;
+  isNarrow = true;
+  widthListeners.clear();
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
   vi.stubGlobal("WebSocket", FakeWebSocket);
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query === "(max-width: 720px)",
+    matches: isNarrow && query === "(max-width: 720px)",
+    addEventListener: (_: string, listener: () => void) =>
+      widthListeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) =>
+      widthListeners.delete(listener),
   }));
   vi.stubGlobal(
     "fetch",
@@ -46,14 +61,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const list = () => screen.queryByRole("complementary");
+// 狭い画面で隠した一覧は、スクロール位置を残すため描画したまま CSS で隠す
+const list = () =>
+  document.querySelector(".app-shell:not(.app-shell--panel-hidden) > .sidebar");
 
 test("ファイルの指定がなければ一覧から始め、選ぶとプレビューへ移って Back で戻る", async () => {
   const user = userEvent.setup();
   render(<App />);
   await screen.findByRole("button", { name: "Open Bravo" });
   expect(list()).toBeTruthy();
-  expect(window.location.search).toContain("panel=open");
+  expect(window.location.search).toContain("show=list");
 
   const before = window.history.length;
   const listUrl = window.location.href;
@@ -112,4 +129,43 @@ test("検索を閉じると、開く前の一覧に戻る", async () => {
   await user.click(screen.getByRole("button", { name: "Close search" }));
   expect(shell?.classList.contains("app-shell--main-view")).toBe(false);
   expect(list()).toBeTruthy();
+});
+
+test("一覧へ戻っても、スクロール位置を持つ領域を作り直さない", async () => {
+  const user = userEvent.setup();
+  const { container } = render(<App />);
+  await screen.findByRole("button", { name: "Open Bravo" });
+  const region = container.querySelector(".sidebar-scroll-region");
+  await user.click(screen.getByRole("button", { name: "Open Bravo" }));
+  await user.click(screen.getByRole("button", { name: "Show file panel" }));
+  expect(container.querySelector(".sidebar-scroll-region")).toBe(region);
+});
+
+test("広い画面で読んでいる途中に狭くしてもプレビューを保ち、広げるとパネルも出る", async () => {
+  isNarrow = false;
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByTitle("Alpha preview");
+  expect(list()).toBeTruthy();
+
+  resizeTo("narrow");
+  expect(list()).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Show file panel" }));
+  await user.click(screen.getByRole("button", { name: "Open Bravo" }));
+  expect(list()).toBeNull();
+
+  resizeTo("wide");
+  expect(list()).toBeTruthy();
+  expect(window.location.search).toBe("?entry=b");
+});
+
+test("広い画面で作った履歴へ狭い画面で戻ってもプレビューを出す", async () => {
+  render(<App />);
+  await screen.findByRole("button", { name: "Open Bravo" });
+  act(() => {
+    window.history.replaceState(null, "", "/?entry=b");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(list()).toBeNull();
+  expect(screen.getByTitle("Bravo preview")).toBeTruthy();
 });
