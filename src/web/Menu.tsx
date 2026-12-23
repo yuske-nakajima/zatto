@@ -56,9 +56,11 @@ export function Menu({
     const anchor = trigger.getBoundingClientRect();
     const { width, height } = menu.getBoundingClientRect();
     const below = anchor.bottom + 4;
-    const fitsBelow = below + height <= window.innerHeight - WINDOW_MARGIN;
+    const lowest = window.innerHeight - height - WINDOW_MARGIN;
+    const top = below <= lowest ? below : anchor.top - height - 4;
     menu.style.left = `${Math.max(WINDOW_MARGIN, Math.min(anchor.left, window.innerWidth - width - WINDOW_MARGIN))}px`;
-    menu.style.top = `${fitsBelow ? below : Math.max(WINDOW_MARGIN, anchor.top - height - 4)}px`;
+    // ボタンが一覧のスクロールで画面の外にあっても、メニューは画面の中に出す
+    menu.style.top = `${Math.max(WINDOW_MARGIN, Math.min(top, lowest))}px`;
     (enabledItems(menu)[0] ?? menu).focus({ preventScroll: true });
   }, [isOpen]);
 
@@ -100,12 +102,19 @@ export function Menu({
     setTimeout(() => {
       if (document.activeElement === document.body)
         triggerRef.current?.focus({ preventScroll: true });
+      if (document.activeElement === triggerRef.current)
+        triggerRef.current?.scrollIntoView?.({ block: "nearest" });
     });
   }
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.key === "Tab") {
       closeToTrigger();
+      return;
+    }
+    // ボタンを開いた Enter を押し続けても、先頭の項目を実行しない
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
       return;
     }
     // Command+O など、画面全体のキー操作はそのまま通す
@@ -145,6 +154,7 @@ export function Menu({
         data-status-description={description}
         onClick={() => setIsOpen((open) => !open)}
         onKeyDown={(event) => {
+          if (event.key === "Enter" && event.repeat) event.preventDefault();
           if (event.key !== "ArrowDown" || isOpen) return;
           event.preventDefault();
           event.stopPropagation();

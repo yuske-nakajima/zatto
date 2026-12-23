@@ -81,3 +81,30 @@ test("画面全体のキー操作は、開いていても通す", async () => {
   window.removeEventListener("keydown", onKeyDown);
   expect(onKeyDown).toHaveBeenCalledOnce();
 });
+
+test("Enter を押し続けても項目を実行しない", async () => {
+  const user = userEvent.setup();
+  await user.click(trigger());
+  const first = screen.getByRole("menuitem", { name: "First" });
+  expect(fireEvent.keyDown(first, { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(trigger(), { key: "Enter", repeat: true })).toBe(
+    false,
+  );
+  expect(fireEvent.keyDown(first, { key: "Enter" })).toBe(true);
+});
+
+test.each([
+  ["下", 2000],
+  ["上", -2000],
+])(
+  "ボタンが画面の%sへ外れていても、メニューは画面の中に出す",
+  async (_label, y) => {
+    vi.spyOn(trigger(), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(10, y, 24, 24),
+    );
+    await userEvent.setup().click(trigger());
+    const top = Number.parseFloat(screen.getByRole("menu").style.top);
+    expect(top).toBeGreaterThanOrEqual(8);
+    expect(top).toBeLessThanOrEqual(window.innerHeight - 8);
+  },
+);
