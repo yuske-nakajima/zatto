@@ -21,7 +21,10 @@ export function DocsView({ navigation }: DocsViewProps) {
     <section className="docs-view" aria-labelledby="docs-heading">
       <header className="docs-header">
         <div>
-          <p className="docs-eyebrow">BUILT-IN GUIDE</p>
+          <p className="docs-eyebrow">
+            BUILT-IN GUIDE
+            <span className="app-version">v{__APP_VERSION__}</span>
+          </p>
           <h1 id="docs-heading" ref={headingRef} tabIndex={-1}>
             Documentation
           </h1>

@@ -3,9 +3,12 @@ import type { Entry } from "../server/session.js";
 import type { TextAnchor } from "../shared/review.js";
 import { CopyFeedbackMessage } from "./CopyFeedbackMessage.js";
 import type { CopyFeedback } from "./copy-feedback.js";
+import { fileName } from "./file-panel-model.js";
+import { MoreGlyph, PanelGlyph, WidthGlyph } from "./glyphs.js";
 import { Icon } from "./icons.js";
 import { claimLastFocusedTab } from "./last-focused-tab.js";
 import { type LinkedPage, linkedPageOf } from "./linked-page.js";
+import { Menu } from "./Menu.js";
 import {
   applyMarkdownWidth,
   isMarkdownPath,
@@ -179,26 +182,43 @@ export function Viewer({
             aria-label={
               isFilePanelVisible ? "Hide file panel" : "Show file panel"
             }
+            title={isFilePanelVisible ? "Hide file panel" : "Show file panel"}
             onClick={onToggleFilePanel}
           >
-            {isFilePanelVisible ? (
-              <Icon name="terminal" size={14} />
-            ) : (
-              <span aria-hidden="true">›</span>
-            )}
+            <PanelGlyph isOpen={isFilePanelVisible} />
           </button>
-          <p
-            id="selected-file-path"
-            data-status-description="Review the selected file path."
-            tabIndex={selectedEntry ? 0 : undefined}
-            aria-describedby={selectedEntry ? pathTooltipId : undefined}
-            onMouseEnter={() => setShowsPathTooltip(Boolean(selectedEntry))}
-            onMouseLeave={() => setShowsPathTooltip(false)}
-            onFocus={() => setShowsPathTooltip(Boolean(selectedEntry))}
-            onBlur={() => setShowsPathTooltip(false)}
-          >
-            {selectedEntry?.absPath ?? "NO FILE SELECTED"}
-          </p>
+          <div className="selected-file">
+            {selectedEntry && (
+              <strong className="selected-title">{selectedEntry.title}</strong>
+            )}
+            <p
+              id="selected-file-path"
+              data-status-description="Review the selected file path."
+              tabIndex={selectedEntry ? 0 : undefined}
+              aria-describedby={selectedEntry ? pathTooltipId : undefined}
+              onMouseEnter={() => setShowsPathTooltip(Boolean(selectedEntry))}
+              onMouseLeave={() => setShowsPathTooltip(false)}
+              onFocus={() => setShowsPathTooltip(Boolean(selectedEntry))}
+              onBlur={() => setShowsPathTooltip(false)}
+            >
+              {selectedEntry ? (
+                <>
+                  {/* 幅が足りないときは、フォルダーのほうを縮めてファイル名を残す */}
+                  <span className="selected-path-folder">
+                    {selectedEntry.absPath.slice(
+                      0,
+                      -fileName(selectedEntry.absPath).length,
+                    )}
+                  </span>
+                  <span className="selected-path-file">
+                    {fileName(selectedEntry.absPath)}
+                  </span>
+                </>
+              ) : (
+                "No file selected"
+              )}
+            </p>
+          </div>
           {showsPathTooltip && selectedEntry && (
             <span
               className="browser-tooltip browser-tooltip--path"
@@ -220,10 +240,11 @@ export function Viewer({
               }
               type="button"
               aria-label="Full-width Markdown"
+              title="Full-width Markdown"
               aria-pressed={markdownWidth === "full"}
               onClick={toggleMarkdownWidth}
             >
-              {markdownWidth === "full" ? "⇥⇤" : "⇤⇥"}
+              <WidthGlyph isFull={markdownWidth === "full"} />
             </button>
           )}
           {selectedEntry && review && (
@@ -247,6 +268,7 @@ export function Viewer({
                 data-status-description="Copy the selected file path."
                 type="button"
                 aria-label="Copy file path"
+                title="Copy file path"
                 aria-describedby={
                   selectedEntry ? "selected-file-path" : undefined
                 }
@@ -256,21 +278,22 @@ export function Viewer({
                 }
               >
                 <Icon name="clipboardCopy" size={12} />
-                Copy
+                <span className="copy-path-label">Copy</span>
               </button>
-              <button
-                className="preview-remove-button icon-button"
-                data-status-description="Remove the selected file from this session."
-                type="button"
-                aria-label="Remove selected file from session"
-                aria-describedby={
-                  selectedEntry ? "selected-file-path" : undefined
-                }
-                disabled={!selectedEntry}
-                onClick={() => selectedEntry && onRemove(selectedEntry.id)}
-              >
-                <Icon name="trash" size={12} />
-              </button>
+              <Menu
+                label="Actions for the selected file"
+                description="Remove the selected file from this workspace."
+                glyph={<MoreGlyph />}
+                items={[
+                  {
+                    label: "Remove from workspace",
+                    description:
+                      "Remove the selected file from this workspace; keep it on disk.",
+                    disabled: !selectedEntry,
+                    onSelect: () => selectedEntry && onRemove(selectedEntry.id),
+                  },
+                ]}
+              />
             </>
           )}
         </div>
@@ -348,7 +371,7 @@ export function Viewer({
               <>
                 <p>
                   Choose one or more HTML or Markdown files to add them to this
-                  session.
+                  workspace.
                 </p>
                 <button
                   className="empty-viewer-action"

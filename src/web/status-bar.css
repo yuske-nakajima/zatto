@@ -2,14 +2,14 @@
   display: grid;
   height: 100dvh;
   min-height: 0;
-  grid-template-rows: minmax(0, 1fr) 21px;
+  grid-template-rows: minmax(0, 1fr) 25px;
   overflow: hidden;
 }
 
 .status-bar {
   display: grid;
   min-width: 0;
-  height: 21px;
+  height: 25px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: center;
   padding: 0 var(--spacing-8);
@@ -18,7 +18,7 @@
   background: var(--color-bg-app);
   font-family: var(--font-mono);
   font-size: 10px;
-  line-height: 20px;
+  line-height: 24px;
 }
 
 .status-bar-left,
@@ -48,7 +48,7 @@
   padding: 1px 5px;
   color: var(--color-text-secondary);
   border: 0;
-  height: 17px;
+  height: 24px;
   border-radius: 4px;
   background: transparent;
   cursor: pointer;
@@ -75,7 +75,6 @@
 }
 
 .status-docs-button[aria-pressed="true"] {
-  height: 19px;
   color: var(--color-text-accent);
   border: 1px solid var(--color-border-accent);
   background: var(--color-bg-selected);

@@ -1,0 +1,54 @@
+.menu {
+  display: inline-flex;
+  flex: none;
+}
+
+.menu-trigger {
+  color: var(--color-icon-default);
+}
+
+.menu-trigger[aria-expanded="true"] {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.menu-list {
+  position: fixed;
+  z-index: 15;
+  display: grid;
+  min-width: 180px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: var(--spacing-4);
+  overflow-y: auto;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 18%);
+}
+
+.menu-list:focus {
+  outline: none;
+}
+
+.menu-list button {
+  min-height: 30px;
+  padding: var(--spacing-6) var(--spacing-10);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-list button:hover:not(:disabled),
+.menu-list button:focus-visible {
+  background: var(--color-bg-hover);
+}
+
+.menu-list button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

@@ -109,7 +109,8 @@ describe("HTML search behavior", () => {
     expect(
       screen.getByText("Results are limited. More matches may exist."),
     ).toBeTruthy();
-    expect(screen.getAllByText("first.html")).toHaveLength(2);
+    // 一覧・検索結果・プレビューの帯
+    expect(screen.getAllByText("first.html")).toHaveLength(3);
     expect(screen.getByText("2 matches")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Hide file panel" }));
     fireEvent.click(screen.getByRole("button", { name: "Close search" }));

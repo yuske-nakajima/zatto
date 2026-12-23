@@ -1,15 +1,32 @@
 import { useState } from "react";
 import type { WorkspaceState } from "../server/workspace-state.js";
 import { rpcCall } from "../shared/rpc-client.js";
+import {
+  AddEntryControls,
+  type AddEntryControlsProps,
+} from "./AddEntryControls.js";
 import { promptDialog } from "./dialogs.js";
+import { MoreGlyph } from "./glyphs.js";
+import { Menu } from "./Menu.js";
 import { confirmRemoval } from "./review-loss.js";
+import {
+  type SessionActionsOptions,
+  useSessionActions,
+} from "./SessionActions.js";
 import "./workspace.css";
 
 interface WorkspaceControlsProps {
   state: WorkspaceState | null;
+  /** 外すファイルがなければ true。 */
+  isEmpty: boolean;
   reportError: (message: string | null) => void;
   /** 指定すると、サーバーの選択を変えずにこの画面だけで切り替え、ワークスペースの管理を隠す。 */
   onView?: (id: string) => void;
+  transfer: SessionActionsOptions;
+  add: AddEntryControlsProps;
+  /** Favorites では、見えていないファイルまで外れるため押せなくする。 */
+  isFavoritesView?: boolean;
+  onClear: () => void;
 }
 
 /**
@@ -20,10 +37,16 @@ interface WorkspaceControlsProps {
  */
 export function WorkspaceControls({
   state,
+  isEmpty,
   reportError,
   onView,
+  transfer,
+  add,
+  isFavoritesView = false,
+  onClear,
 }: WorkspaceControlsProps) {
   const [pending, setPending] = useState(false);
+  const sessionActions = useSessionActions(transfer);
   if (!state) return null;
   const activeWorkspaceId = state.activeWorkspaceId;
   const current = state.workspaces.find(
@@ -96,7 +119,9 @@ export function WorkspaceControls({
 
   return (
     <section className="workspace-controls" aria-label="Workspace controls">
-      <label htmlFor="workspace-select">Workspace</label>
+      <label className="visually-hidden" htmlFor="workspace-select">
+        Workspace
+      </label>
       <select
         data-status-description={
           onView
@@ -119,33 +144,49 @@ export function WorkspaceControls({
         ))}
       </select>
       {!onView && (
-        <div className="workspace-actions">
-          <button
-            type="button"
-            disabled={pending}
-            data-status-description="Create and select an empty named workspace."
-            onClick={() => void nameWorkspace(true)}
-          >
-            New workspace
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            data-status-description="Rename the selected workspace."
-            onClick={() => void nameWorkspace(false)}
-          >
-            Rename
-          </button>
-          <button
-            type="button"
-            disabled={pending || state.workspaces.length < 2}
-            data-status-description="Delete this workspace after confirmation; keep its files on disk."
-            onClick={() => void removeWorkspace()}
-          >
-            Delete
-          </button>
-        </div>
+        <>
+          <Menu
+            label="Workspace actions"
+            description="Manage, import, or export this workspace."
+            glyph={<MoreGlyph />}
+            busyLabel={transfer.pending && TRANSFER_LABELS[transfer.pending]}
+            items={[
+              {
+                label: "New workspace…",
+                description: "Create and select an empty named workspace.",
+                disabled: pending,
+                onSelect: () => void nameWorkspace(true),
+              },
+              {
+                label: "Rename…",
+                description: "Rename the selected workspace.",
+                disabled: pending,
+                onSelect: () => void nameWorkspace(false),
+              },
+              ...sessionActions.items,
+              {
+                label: "Remove all files…",
+                description: isFavoritesView
+                  ? "Switch to List or Folders to remove all files."
+                  : "Remove all files from this workspace; keep them on disk.",
+                disabled: isEmpty || isFavoritesView,
+                onSelect: onClear,
+              },
+              {
+                label: "Delete workspace…",
+                description:
+                  "Delete this workspace after confirmation; keep its files on disk.",
+                disabled: pending || state.workspaces.length < 2,
+                onSelect: () => void removeWorkspace(),
+              },
+            ]}
+          />
+          <AddEntryControls {...add} />
+          {sessionActions.dialogs}
+        </>
       )}
     </section>
   );
 }
+
+const TRANSFER_LABELS = { import: "Importing…", export: "Exporting…" } as const;

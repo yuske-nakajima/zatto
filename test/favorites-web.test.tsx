@@ -11,6 +11,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/web/App.js";
 import { initial, publish, Socket, setup } from "./favorites-web-fixture.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcRequest } from "./rpc-client-fixture.js";
 
 beforeEach(() => {
@@ -29,7 +30,7 @@ test("Favorites shows starred files with drag handles, keeps preview after unsta
   render(<App />);
   await screen.findByTitle("Alpha preview");
   await user.click(screen.getByRole("button", { name: "Favorites" }));
-  const list = screen.getByRole("list", { name: "Favorite entries" });
+  const list = screen.getByRole("list", { name: "Favorite files" });
   expect(
     within(list)
       .getAllByRole("listitem")
@@ -47,10 +48,15 @@ test("Favorites shows starred files with drag handles, keeps preview after unsta
       .getAllByRole("button", { name: /^Reorder / })
       .map((button) => button.getAttribute("aria-label")),
   ).toEqual(["Reorder Beta", "Reorder Gamma"]);
+  await user.click(screen.getByRole("button", { name: "Workspace actions" }));
   expect(
-    (screen.getByRole("button", { name: "Clear all" }) as HTMLButtonElement)
-      .disabled,
+    (
+      screen.getByRole("menuitem", {
+        name: "Remove all files…",
+      }) as HTMLButtonElement
+    ).disabled,
   ).toBe(true);
+  await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Open Beta" }));
   await user.click(screen.getByRole("button", { name: "Favorite Beta" }));
   expect(fetch).toHaveBeenCalledWith(
@@ -107,10 +113,12 @@ test("keyboard toggles stars in List and Folders while copy and remove remain av
     "/rpc",
     rpcRequest("session.setFavorite", { id: "a", favorite: false }),
   );
+  await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
   expect(
-    screen.getByRole("button", { name: "Copy file path /docs/a.html" }),
-  ).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Remove Gamma" }));
+    screen.getAllByRole("menuitem").map((item) => item.textContent),
+  ).toEqual(["Copy path", "Remove from workspace"]);
+  await user.keyboard("{Escape}");
+  await chooseMenuItem(user, "Actions for Gamma", "Remove from workspace");
   expect(fetch).toHaveBeenCalledWith(
     "/rpc",
     rpcRequest("session.remove", { id: "c" }),
@@ -172,7 +180,7 @@ test("Favorites でドラッグするとお気に入りの順だけを保存し�
   render(<App />);
   await screen.findByTitle("Alpha preview");
   await user.click(screen.getByRole("button", { name: "Favorites" }));
-  const list = screen.getByRole("list", { name: "Favorite entries" });
+  const list = screen.getByRole("list", { name: "Favorite files" });
   const dataTransfer = {
     effectAllowed: "",
     dropEffect: "",
@@ -208,5 +216,29 @@ test("Favorites でドラッグするとお気に入りの順だけを保存し�
     expect.objectContaining({
       body: expect.stringContaining('"session.reorder"'),
     }),
+  );
+});
+
+test("Favorites の Move up はお気に入りの順だけを動かし、先頭では押せない", async () => {
+  const fetch = setup();
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByTitle("Alpha preview");
+  await user.click(screen.getByRole("button", { name: "Favorites" }));
+  await user.click(screen.getByRole("button", { name: "Actions for Beta" }));
+  expect(
+    (screen.getByRole("menuitem", { name: "Move up" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  await user.keyboard("{Escape}");
+  await chooseMenuItem(user, "Actions for Gamma", "Move up");
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      "/rpc",
+      rpcRequest("session.reorderFavorites", {
+        ids: ["c", "b"],
+        workspaceId: "default",
+      }),
+    ),
   );
 });

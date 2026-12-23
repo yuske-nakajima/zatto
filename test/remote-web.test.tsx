@@ -69,17 +69,10 @@ test("外の端末では閲覧に要らない操作とレビューを出さな�
   render(<App />);
   await screen.findByTitle("Plan preview");
 
-  for (const name of [
-    "Folders",
-    "Clear All",
-    "New workspace",
-    "Rename",
-    "Delete",
-    "Copy",
-  ])
+  for (const name of ["Folders", "Workspace actions", "Copy"])
     expect(screen.queryByRole("button", { name })).toBeNull();
   expect(screen.queryByRole("button", { name: /Add/ })).toBeNull();
-  expect(screen.queryByRole("button", { name: /Copy file path/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Actions for/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
   expect(
     methods.filter(

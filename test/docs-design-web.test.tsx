@@ -129,7 +129,7 @@ describe("built-in documentation design", () => {
       /\.status-docs-button\s*{[^}]*border-radius:\s*4px/s,
     );
     expect(statusStyles).toMatch(
-      /\.status-docs-button\s*{[^}]*border:\s*0[^}]*height:\s*17px/s,
+      /\.status-docs-button\s*{[^}]*border:\s*0[^}]*height:\s*24px/s,
     );
     expect(statusStyles).toMatch(
       /\.status-docs-glyph\s*{[^}]*font-size:\s*9px/s,
@@ -138,7 +138,7 @@ describe("built-in documentation design", () => {
       /\.status-docs-label\s*{[^}]*font-size:\s*10px[^}]*line-height:\s*15px/s,
     );
     expect(statusStyles).toMatch(
-      /\.status-docs-button\[aria-pressed="true"\]\s*{[^}]*height:\s*19px[^}]*border:\s*1px solid var\(--color-border-accent\)[^}]*background:\s*var\(--color-bg-selected\)/s,
+      /\.status-docs-button\[aria-pressed="true"\]\s*{[^}]*border:\s*1px solid var\(--color-border-accent\)[^}]*background:\s*var\(--color-bg-selected\)/s,
     );
     const darkTheme = appStyles.match(
       /@media \(prefers-color-scheme:\s*dark\)\s*{\s*:root\s*{[^}]*/s,

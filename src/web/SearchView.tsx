@@ -3,7 +3,7 @@ import {
   SEARCH_QUERY_MAX_LENGTH,
   type SearchResponse,
 } from "../shared/search.js";
-import { Icon } from "./icons.js";
+import { PanelGlyph } from "./glyphs.js";
 import { SearchContent } from "./SearchContent.js";
 import type { SearchResultLocator } from "./search-navigation-url.js";
 
@@ -86,13 +86,10 @@ export function SearchView({
           aria-label={
             isFilePanelVisible ? "Hide file panel" : "Show file panel"
           }
+          title={isFilePanelVisible ? "Hide file panel" : "Show file panel"}
           onClick={onToggleFilePanel}
         >
-          {isFilePanelVisible ? (
-            <Icon name="terminal" size={14} />
-          ) : (
-            <span aria-hidden="true">›</span>
-          )}
+          <PanelGlyph isOpen={isFilePanelVisible} />
         </button>
         <label className="search-input-wrap">
           <span className="visually-hidden">Search files</span>

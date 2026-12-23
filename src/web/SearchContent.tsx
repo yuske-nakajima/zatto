@@ -46,7 +46,7 @@ export function SearchContent({
     return (
       <SearchMessage
         title="Search files"
-        body="Enter text to search the files in this session."
+        body="Enter text to search the files in this workspace."
       />
     );
   }

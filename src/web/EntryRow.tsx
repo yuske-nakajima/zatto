@@ -3,7 +3,9 @@ import type { Entry } from "../server/session.js";
 import { BubbleIcon, ResolvedBubbleIcon } from "./BubbleIcon.js";
 import { FavoriteButton } from "./FavoriteButton.js";
 import { fileName } from "./file-panel-model.js";
+import { MoreGlyph } from "./glyphs.js";
 import { Icon } from "./icons.js";
+import { Menu } from "./Menu.js";
 import { useRemoteAccess } from "./remote-access.js";
 import { useReviewFileState } from "./review-status-context.js";
 
@@ -17,6 +19,12 @@ interface EntryRowProps {
   onCopyPath: (path: string) => void;
   onRemove: (id: string) => void;
   onFavorite?: (id: string, favorite: boolean) => Promise<void>;
+  /** 並べ替えられる表示だけで渡す。 */
+  move?: {
+    canMoveUp: boolean;
+    canMoveDown: boolean;
+    onMove: (offset: -1 | 1) => void;
+  };
   onDragStart?: (event: DragEvent<HTMLButtonElement>, id: string) => void;
   onDragEnter?: (id: string) => void;
   onDragEnd?: () => void;
@@ -39,6 +47,7 @@ export function EntryRow({
   onCopyPath,
   onRemove,
   onFavorite,
+  move,
   onDragStart,
   onDragEnter,
   onDragEnd,
@@ -90,6 +99,8 @@ export function EntryRow({
           data-status-description="Drag to reorder this file."
           type="button"
           draggable
+          // キーボードでは「…」の Move up と Move down で並べ替える
+          tabIndex={-1}
           aria-label={`Reorder ${entry.title}`}
           onDragStart={(event) => onDragStart?.(event, entry.id)}
           onDragEnd={onDragEnd}
@@ -164,24 +175,40 @@ export function EntryRow({
           {onFavorite && (
             <FavoriteButton entry={entry} onFavorite={onFavorite} />
           )}
-          <button
-            className="entry-path-copy icon-button"
-            data-status-description="Copy this file path."
-            type="button"
-            aria-label={`Copy file path ${entry.absPath}`}
-            onClick={() => onCopyPath(entry.absPath)}
-          >
-            <Icon name={isSelected ? "linkAccent" : "link"} size={12} />
-          </button>
-          <button
-            className="entry-remove icon-button"
-            data-status-description="Remove this file from the session."
-            type="button"
-            aria-label={`Remove ${entry.title}`}
-            onClick={() => onRemove(entry.id)}
-          >
-            <Icon name={isSelected ? "trashAccent" : "trash"} size={12} />
-          </button>
+          <Menu
+            label={`Actions for ${entry.title}`}
+            description="Copy the path of this file, move it, or remove it."
+            glyph={<MoreGlyph />}
+            items={[
+              {
+                label: "Copy path",
+                description: "Copy this file path.",
+                onSelect: () => onCopyPath(entry.absPath),
+              },
+              ...(move
+                ? [
+                    {
+                      label: "Move up",
+                      description: "Move this file one place up.",
+                      disabled: !move.canMoveUp,
+                      onSelect: () => move.onMove(-1),
+                    },
+                    {
+                      label: "Move down",
+                      description: "Move this file one place down.",
+                      disabled: !move.canMoveDown,
+                      onSelect: () => move.onMove(1),
+                    },
+                  ]
+                : []),
+              {
+                label: "Remove from workspace",
+                description:
+                  "Remove this file from the workspace; keep it on disk.",
+                onSelect: () => onRemove(entry.id),
+              },
+            ]}
+          />
         </span>
       )}
     </li>

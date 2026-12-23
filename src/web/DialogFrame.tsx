@@ -50,7 +50,15 @@ export function DialogFrame({
     const target =
       initialFocusRef?.current ??
       dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    const previous = document.activeElement;
     target?.focus();
+    return () => {
+      if (
+        previous instanceof HTMLElement &&
+        document.activeElement === document.body
+      )
+        previous.focus();
+    };
   }, [initialFocusRef]);
 
   useEffect(() => {

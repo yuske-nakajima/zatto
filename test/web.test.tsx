@@ -15,14 +15,16 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App, buildDirectoryTree, moveEntry } from "../src/web/App.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture, rpcRequest } from "./rpc-client-fixture.js";
 
 const webStyles = readFileSync(resolve("src/web/styles.css"), "utf8");
 const hiddenPanelRule =
   webStyles.match(/\.app-shell--panel-hidden\s*{[^}]*}/)?.[0] ?? "";
 const buttonResetRule =
-  webStyles.match(/\.clear-button,[\s\S]*?\.copy-path-button\s*{[^}]*}/)?.[0] ??
-  "";
+  webStyles.match(
+    /\.view-switcher button,[\s\S]*?\.copy-path-button\s*{[^}]*}/,
+  )?.[0] ?? "";
 const webStyleElement = document.createElement("style");
 webStyleElement.textContent = hiddenPanelRule;
 document.head.append(webStyleElement);
@@ -89,12 +91,6 @@ describe("App", () => {
     const firstFrame = await screen.findByTitle("Alpha preview");
     expect(firstFrame.getAttribute("src")).toBe("/f/a/");
     expect(screen.getByRole("img", { name: "zatto" })).toBeTruthy();
-    const version = JSON.parse(
-      readFileSync(resolve("package.json"), "utf8"),
-    ).version;
-    expect(container.querySelector(".app-version")?.textContent).toBe(
-      `v${version}`,
-    );
     expect(container.querySelector(".connection-dot")).toBeNull();
     expect(container.querySelector(".window-controls")).toBeNull();
 
@@ -130,9 +126,7 @@ describe("App", () => {
     render(<App />);
     await screen.findByTitle("Alpha preview");
 
-    await user.click(
-      screen.getByRole("button", { name: "Add HTML or Markdown files" }),
-    );
+    await chooseMenuItem(user, "Add files", "Add files…");
     act(() => {
       FakeWebSocket.instance?.emitMessage({
         type: "session:update",
@@ -189,7 +183,7 @@ describe("App", () => {
     render(<App />);
     await screen.findByTitle("Alpha preview");
     // ショートカットはファイル選択の可否を受け取った後に登録され、同じ描画で追加ボタンが表示される
-    await screen.findByRole("button", { name: "Add HTML or Markdown files" });
+    await screen.findByRole("button", { name: "Add files" });
 
     fireEvent.keyDown(window, { key: "o", metaKey: true });
 
@@ -311,8 +305,8 @@ describe("App", () => {
     render(<App />);
     await screen.findByTitle("Alpha preview");
 
-    await user.click(screen.getByRole("button", { name: "Remove Alpha" }));
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await chooseMenuItem(user, "Actions for Alpha", "Remove from workspace");
+    await chooseMenuItem(user, "Workspace actions", "Remove all files…");
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/rpc",
@@ -511,7 +505,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Hide file panel" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Could not load the session.",
+      "Could not load the workspace.",
     );
     expect(screen.queryByRole("complementary")).toBeNull();
   });
@@ -533,7 +527,9 @@ describe("App", () => {
         .getByRole("button", { name: "Copy file path" })
         .getAttribute("aria-describedby"),
     ).toBe("selected-file-path");
-    const alphaTitle = screen.getByText("Alpha");
+    const alphaTitle = screen.getByText("Alpha", {
+      selector: ".entry-row strong",
+    });
     vi.spyOn(alphaTitle, "getBoundingClientRect").mockReturnValue({
       bottom: 300,
       height: 16,
@@ -567,16 +563,20 @@ describe("App", () => {
     expect(screen.getByRole("tooltip").style.left).toBe("20px");
     expect(screen.getByRole("tooltip").style.top).toBe("328px");
     fireEvent.blur(listEntryButton);
-    await user.hover(screen.getByText("a.html"));
-    expect(screen.getByRole("tooltip").textContent).toBe("/tmp/a.html");
-    await user.unhover(screen.getByText("a.html"));
-    fireEvent.focus(
-      screen.getByText("/tmp/a.html", { selector: ".selected-path p" }),
+    await user.hover(
+      screen.getByText("a.html", { selector: ".entry-row small" }),
     );
     expect(screen.getByRole("tooltip").textContent).toBe("/tmp/a.html");
-    fireEvent.blur(
-      screen.getByText("/tmp/a.html", { selector: ".selected-path p" }),
+    await user.unhover(
+      screen.getByText("a.html", { selector: ".entry-row small" }),
     );
+    const selectedPath = document.getElementById(
+      "selected-file-path",
+    ) as HTMLElement;
+    expect(selectedPath.textContent).toBe("/tmp/a.html");
+    fireEvent.focus(selectedPath);
+    expect(screen.getByRole("tooltip").textContent).toBe("/tmp/a.html");
+    fireEvent.blur(selectedPath);
 
     await user.click(screen.getByRole("button", { name: "Folders" }));
 
@@ -602,7 +602,9 @@ describe("App", () => {
     await user.hover(groupedFileName);
     expect(screen.getByRole("tooltip").textContent).toBe("/tmp/a.html");
     await user.unhover(groupedFileName);
-    await user.hover(screen.getByText("Alpha"));
+    await user.hover(
+      screen.getByText("Alpha", { selector: ".entry-row strong" }),
+    );
     expect(screen.getByRole("tooltip").textContent).toBe("Alpha");
   });
 
@@ -613,7 +615,7 @@ describe("App", () => {
     );
     render(<App />);
 
-    const emptyPath = await screen.findByText("NO FILE SELECTED");
+    const emptyPath = await screen.findByText("No file selected");
     expect(emptyPath.getAttribute("title")).toBeNull();
   });
 
@@ -641,11 +643,7 @@ describe("App", () => {
     render(<App />);
     const selectedFrame = await screen.findByTitle("Alpha preview");
 
-    await user.click(
-      screen.getByRole("button", {
-        name: "Copy file path /tmp/b.html",
-      }),
-    );
+    await chooseMenuItem(user, "Actions for Bravo", "Copy path");
 
     expect(writeText).toHaveBeenCalledWith("/tmp/b.html");
     expect(screen.getByTitle("Alpha preview")).toBe(selectedFrame);
@@ -663,11 +661,7 @@ describe("App", () => {
     await screen.findByTitle("Alpha preview");
     await user.click(screen.getByRole("button", { name: "Folders" }));
 
-    await user.click(
-      screen.getByRole("button", {
-        name: "Copy file path /tmp/b.html",
-      }),
-    );
+    await chooseMenuItem(user, "Actions for Bravo", "Copy path");
 
     expect(writeText).toHaveBeenCalledWith("/tmp/b.html");
     expect((await screen.findByRole("status")).textContent).toBe(
@@ -697,11 +691,7 @@ describe("App", () => {
     await screen.findByTitle("Alpha preview");
     await user.click(screen.getByRole("button", { name: "Folders" }));
 
-    await user.click(
-      screen.getByRole("button", {
-        name: "Copy directory path /work/first",
-      }),
-    );
+    await chooseMenuItem(user, "Actions for folder /work/first", "Copy path");
 
     expect(writeText).toHaveBeenCalledWith("/work/first");
     expect((await screen.findByRole("status")).textContent).toBe(
@@ -730,41 +720,23 @@ describe("App", () => {
     render(<App />);
     await screen.findByTitle("Index preview");
 
-    await user.click(
-      screen.getByRole("button", {
-        name: "Copy file path /work/a/src/index.html",
-      }),
+    await chooseMenuItem(
+      user,
+      screen.getAllByRole("button", { name: "Actions for Index" })[0],
+      "Copy path",
     );
-    await user.click(
-      screen.getByRole("button", {
-        name: "Copy file path /work/b/src/index.html",
-      }),
+    await chooseMenuItem(
+      user,
+      screen.getAllByRole("button", { name: "Actions for Index" })[1],
+      "Copy path",
     );
     expect(writeText).toHaveBeenNthCalledWith(1, "/work/a/src/index.html");
     expect(writeText).toHaveBeenNthCalledWith(2, "/work/b/src/index.html");
 
     await user.click(screen.getByRole("button", { name: "Folders" }));
-    expect(
-      screen.getByRole("button", {
-        name: "Copy file path /work/a/src/index.html",
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", {
-        name: "Copy file path /work/b/src/index.html",
-      }),
-    ).toBeTruthy();
 
-    await user.click(
-      screen.getByRole("button", {
-        name: "Copy directory path /work/a/src",
-      }),
-    );
-    await user.click(
-      screen.getByRole("button", {
-        name: "Copy directory path /work/b/src",
-      }),
-    );
+    await chooseMenuItem(user, "Actions for folder /work/a/src", "Copy path");
+    await chooseMenuItem(user, "Actions for folder /work/b/src", "Copy path");
     expect(writeText).toHaveBeenNthCalledWith(3, "/work/a/src");
     expect(writeText).toHaveBeenNthCalledWith(4, "/work/b/src");
   });
@@ -1043,11 +1015,11 @@ describe("App", () => {
     render(<App />);
     await screen.findByTitle("Alpha preview");
 
-    const removeButton = screen.getByRole("button", {
-      name: "Remove selected file from session",
-    });
-    expect(removeButton.querySelector('img[data-icon="trash"]')).not.toBeNull();
-    await user.click(removeButton);
+    await chooseMenuItem(
+      user,
+      "Actions for the selected file",
+      "Remove from workspace",
+    );
 
     expect(fetch).toHaveBeenCalledWith(
       "/rpc",
@@ -1070,9 +1042,12 @@ describe("App", () => {
     expect(copyButton.hasAttribute("disabled")).toBe(true);
     await user.click(copyButton);
     expect(writeText).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "Actions for the selected file" }),
+    );
     expect(
       screen
-        .getByRole("button", { name: "Remove selected file from session" })
+        .getByRole("menuitem", { name: "Remove from workspace" })
         .hasAttribute("disabled"),
     ).toBe(true);
   });
@@ -1138,6 +1113,30 @@ describe("App", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Could not copy the path.",
     );
+  });
+
+  test("行のメニューで1つ上へ動かし、端の行では押せない", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByTitle("Alpha preview");
+    await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+    const isDisabled = (name: string) =>
+      screen.getByRole("menuitem", { name }).hasAttribute("disabled");
+    expect([isDisabled("Move up"), isDisabled("Move down")]).toEqual([
+      true,
+      false,
+    ]);
+    await user.keyboard("{Escape}");
+    await chooseMenuItem(user, "Actions for Bravo", "Move up");
+    expect(fetch).toHaveBeenCalledWith(
+      "/rpc",
+      rpcRequest("session.reorder", { ids: ["b", "a"] }),
+    );
+    expect(
+      screen
+        .getAllByRole("button", { name: /^Open / })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Open Bravo", "Open Alpha"]);
   });
 
   test("ドラッグアンドドロップした順序をAPIへ送る", async () => {

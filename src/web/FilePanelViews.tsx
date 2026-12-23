@@ -54,7 +54,7 @@ export function FilePanelViews({
       )}
       <button
         type="button"
-        data-status-description="Show starred files in List order."
+        data-status-description="Show starred files in their own order."
         aria-pressed={view === "favorites"}
         onClick={() => onViewChange("favorites")}
       >
@@ -63,7 +63,7 @@ export function FilePanelViews({
       <button
         ref={searchButtonRef}
         className="search-mode-button"
-        data-status-description="Search files in this session."
+        data-status-description="Search files in this workspace."
         type="button"
         aria-label={
           !isSearchVisible && hasSearchState

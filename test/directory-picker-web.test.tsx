@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Entry } from "../src/server/session.js";
 import { App } from "../src/web/App.js";
+import { chooseMenuItem } from "./menu-fixture.js";
 import { rpcFixture, rpcMethod, rpcRequest } from "./rpc-client-fixture.js";
 
 class FakeWebSocket extends EventTarget {
@@ -66,7 +67,7 @@ describe("directory picker", () => {
     render(<App />);
     await screen.findByTitle("Existing preview");
 
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await chooseMenuItem(user, "Add files", "Add folder…");
     expect(
       (
         screen.getByRole("radio", {
@@ -106,7 +107,7 @@ describe("directory picker", () => {
     render(<App />);
     await screen.findByTitle("Existing preview");
 
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await chooseMenuItem(user, "Add files", "Add folder…");
     await user.click(screen.getByRole("radio", { name: /Entire folder tree/ }));
     await user.click(screen.getByRole("button", { name: "Choose folder" }));
     act(() => FakeWebSocket.instance?.emitEntries([initialEntry, addedEntry]));
@@ -134,7 +135,7 @@ describe("directory picker", () => {
     render(<App />);
     await screen.findByTitle("Existing preview");
 
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await chooseMenuItem(user, "Add files", "Add folder…");
     await user.click(screen.getByRole("button", { name: "Choose folder" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
@@ -161,14 +162,13 @@ describe("directory picker", () => {
     render(<App />);
     await screen.findByTitle("Existing preview");
 
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await chooseMenuItem(user, "Add files", "Add folder…");
     await user.click(screen.getByRole("button", { name: "Choose folder" }));
     await waitFor(() => expect(nonContextRequests(fetchMock)).toHaveLength(2));
-    expect(
-      screen
-        .getByRole("button", { name: "Add HTML or Markdown files" })
-        .hasAttribute("disabled"),
-    ).toBe(true);
+    expect(screen.getByText("Opening…")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add files" }));
+    for (const item of screen.getAllByRole("menuitem"))
+      expect(item.hasAttribute("disabled")).toBe(true);
     await user.keyboard("{Meta>}o{/Meta}");
     expect(nonContextRequests(fetchMock)).toHaveLength(2);
 
@@ -176,7 +176,7 @@ describe("directory picker", () => {
     await waitFor(() =>
       expect(
         screen
-          .getByRole("button", { name: "Add HTML or Markdown files" })
+          .getByRole("menuitem", { name: "Add files…" })
           .hasAttribute("disabled"),
       ).toBe(false),
     );
@@ -197,7 +197,7 @@ describe("directory picker", () => {
     render(<App />);
     await screen.findByTitle("Existing preview");
 
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await chooseMenuItem(user, "Add files", "Add folder…");
     await user.click(screen.getByRole("button", { name: "Choose folder" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(

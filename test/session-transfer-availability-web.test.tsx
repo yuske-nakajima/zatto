@@ -38,7 +38,6 @@ describe("session transfer availability", () => {
     );
     render(<App />);
 
-    expect(screen.getByRole("status").textContent).toContain("loading…");
     expect(screen.queryByLabelText("Import workspace file")).toBeNull();
     resolveSession?.(Response.json({ entries: [], ...capability }));
 
@@ -47,11 +46,5 @@ describe("session transfer availability", () => {
         screen.getByLabelText("Import workspace file").hasAttribute("disabled"),
       ).toBe(false),
     );
-    const actions = screen.getByRole("region", {
-      name: "Workspace file management",
-    });
-    expect(
-      actions.previousElementSibling?.querySelector(".empty-list"),
-    ).toBeTruthy();
   });
 });

@@ -1,11 +1,13 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ChoiceDialog } from "./ChoiceDialog.js";
+import { PlusGlyph } from "./glyphs.js";
+import { Menu } from "./Menu.js";
 import type {
   DirectoryPickerMode,
   NativePickerPending,
 } from "./useNativeEntryPicker.js";
 
-interface AddEntryControlsProps {
+export interface AddEntryControlsProps {
   canPickFiles: boolean;
   canPickDirectory: boolean;
   pending: NativePickerPending;
@@ -14,10 +16,10 @@ interface AddEntryControlsProps {
 }
 
 /**
- * Renders file and folder controls for adding HTML and Markdown entries.
+ * Renders the menu for adding HTML and Markdown files and folders.
  *
  * @param props - Picker availability, pending state, and picker callbacks
- * @returns Entry addition controls and the folder scope dialog
+ * @returns The menu and the folder scope dialog, or nothing where no picker can open
  */
 export function AddEntryControls({
   canPickFiles,
@@ -27,55 +29,43 @@ export function AddEntryControls({
   onPickDirectory,
 }: AddEntryControlsProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const isPending = pending !== null;
-
-  function closeDialog(): void {
-    setIsDialogOpen(false);
-    queueMicrotask(() => triggerRef.current?.focus());
-  }
-
-  function confirmDirectory(mode: DirectoryPickerMode): void {
-    if (isPending) return;
-    closeDialog();
-    onPickDirectory(mode);
-  }
+  if (!canPickFiles && !canPickDirectory) return null;
 
   return (
     <>
-      {canPickFiles && (
-        <button
-          className="add-button"
-          data-status-description="Add HTML or Markdown files to this session."
-          type="button"
-          aria-label="Add HTML or Markdown files"
-          disabled={isPending}
-          onClick={onPickFiles}
-        >
-          {pending === "files" ? "Opening…" : "+ Add"}
-        </button>
-      )}
-      {canPickDirectory && (
-        <button
-          ref={triggerRef}
-          className="add-button add-folder-button"
-          data-status-description="Add HTML or Markdown files from a folder to this session."
-          type="button"
-          aria-label="Add folder"
-          disabled={isPending}
-          onClick={() => setIsDialogOpen(true)}
-        >
-          {pending === "directory" ? "Opening…" : "Add folder…"}
-        </button>
-      )}
+      <Menu
+        label="Add files"
+        description="Add HTML or Markdown files to this workspace."
+        glyph={<PlusGlyph />}
+        busyLabel={isPending ? "Opening…" : null}
+        items={[
+          {
+            label: "Add files…",
+            description: "Add HTML or Markdown files to this workspace.",
+            disabled: isPending || !canPickFiles,
+            onSelect: onPickFiles,
+          },
+          {
+            label: "Add folder…",
+            description:
+              "Add the HTML or Markdown files of a folder to this workspace.",
+            disabled: isPending || !canPickDirectory,
+            onSelect: () => setIsDialogOpen(true),
+          },
+        ]}
+      />
       {isDialogOpen && (
         <ChoiceDialog
           title="Add HTML or Markdown files from a folder"
           description="Choose how deeply zatto should look inside the selected folder."
           options={DIRECTORY_SCOPE_OPTIONS}
           confirmLabel="Choose folder"
-          onConfirm={confirmDirectory}
-          onCancel={closeDialog}
+          onConfirm={(mode) => {
+            setIsDialogOpen(false);
+            if (!isPending) onPickDirectory(mode);
+          }}
+          onCancel={() => setIsDialogOpen(false)}
         />
       )}
     </>

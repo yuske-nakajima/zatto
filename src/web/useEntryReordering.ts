@@ -43,15 +43,13 @@ export function useEntryReordering({
     setDropTargetId(null);
   }
 
-  async function reorderEntries(targetId: string): Promise<void> {
-    if (!draggedId || draggedId === targetId) {
-      resetDragState();
-      return;
-    }
+  async function reorderEntries(
+    sourceId: string,
+    targetId: string,
+  ): Promise<void> {
     const previousEntries = entries;
-    const reorderedEntries = moveEntry(entries, draggedId, targetId);
+    const reorderedEntries = moveEntry(entries, sourceId, targetId);
     setEntries(reorderedEntries);
-    resetDragState();
     const reordered = await requestSessionChange("session.reorder", {
       ids: reorderedEntries.map((entry) => entry.id),
       ...workspaceParams(workspaceId),
@@ -63,18 +61,17 @@ export function useEntryReordering({
       setEntries((current) =>
         current === reorderedEntries ? previousEntries : current,
       );
-      setErrorMessage("Could not reorder the entries.");
+      setErrorMessage("Could not reorder the files.");
     } else if (reordered) setErrorMessage(null);
   }
 
   /** お気に入りだけを並べ替える。List の順は変えない。 */
-  async function reorderFavorites(targetId: string): Promise<void> {
-    if (!draggedId || draggedId === targetId) {
-      resetDragState();
-      return;
-    }
+  async function reorderFavorites(
+    sourceId: string,
+    targetId: string,
+  ): Promise<void> {
     const previousEntries = entries;
-    const order = moveEntry(orderedFavorites(entries), draggedId, targetId).map(
+    const order = moveEntry(orderedFavorites(entries), sourceId, targetId).map(
       (entry) => entry.id,
     );
     const rank = new Map(order.map((id, index) => [id, index]));
@@ -82,7 +79,6 @@ export function useEntryReordering({
       entry.favorite ? { ...entry, favoriteRank: rank.get(entry.id) } : entry,
     );
     setEntries(reorderedEntries);
-    resetDragState();
     const reordered = await requestSessionChange("session.reorderFavorites", {
       ids: order,
       ...workspaceParams(workspaceId),
@@ -98,13 +94,39 @@ export function useEntryReordering({
     } else if (reordered) setErrorMessage(null);
   }
 
+  /** ドラッグ中のファイルを、落とした行の位置へ動かす。 */
+  function dropOn(
+    targetId: string,
+    reorder: (sourceId: string, targetId: string) => Promise<void>,
+  ): void {
+    resetDragState();
+    if (draggedId && draggedId !== targetId) void reorder(draggedId, targetId);
+  }
+
+  /** 表示中の順で、ファイルを隣の行と入れ替える。 */
+  function moveBy(
+    id: string,
+    offset: -1 | 1,
+    view: "list" | "favorites",
+  ): void {
+    const order = view === "favorites" ? orderedFavorites(entries) : entries;
+    const index = order.findIndex((entry) => entry.id === id);
+    const target = index < 0 ? undefined : order[index + offset];
+    if (!target) return;
+    void (view === "favorites" ? reorderFavorites : reorderEntries)(
+      id,
+      target.id,
+    );
+  }
+
   return {
     draggedId,
     dropTargetId,
     handleDragStart,
     setDropTargetId,
     resetDragState,
-    reorderEntries,
-    reorderFavorites,
+    dropEntry: (targetId: string) => dropOn(targetId, reorderEntries),
+    dropFavorite: (targetId: string) => dropOn(targetId, reorderFavorites),
+    moveBy,
   };
 }

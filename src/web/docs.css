@@ -33,6 +33,13 @@
   font-weight: 700;
 }
 
+.app-version {
+  margin-left: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .docs-actions,
 .docs-language,
 .docs-pages,
@@ -62,6 +69,7 @@
 }
 
 .docs-language button {
+  min-height: 24px;
   padding: 4px 8px;
   color: var(--color-text-primary);
   border: 0;
@@ -92,6 +100,7 @@
 }
 
 .docs-close {
+  min-height: 24px;
   gap: 4px;
   padding: 4px 8px;
   color: var(--color-text-primary);

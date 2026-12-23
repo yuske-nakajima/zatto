@@ -105,9 +105,9 @@ describe("操作説明ステータスバー", () => {
 
   test("固定寸法、省略、控えめなフェードをCSSで定義する", () => {
     expect(statusBarStyles).toMatch(
-      /\.app-frame\s*{[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\) 21px/s,
+      /\.app-frame\s*{[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\) 25px/s,
     );
-    expect(statusBarStyles).toMatch(/\.status-bar\s*{[^}]*height:\s*21px/s);
+    expect(statusBarStyles).toMatch(/\.status-bar\s*{[^}]*height:\s*25px/s);
     expect(statusBarStyles).toMatch(/\.status-bar\s*{[^}]*font-size:\s*10px/s);
     expect(statusBarStyles).toMatch(
       /\.status-bar-description\s*{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s,
