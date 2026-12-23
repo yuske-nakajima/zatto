@@ -45,6 +45,17 @@ export function rpcFixture(
         directoryPicker: { available: false },
         ...(result as object),
       };
+    } else if (request.method === "workspaces.get") {
+      // 一覧を個別に返さない代役では、選択中のワークスペースと同じ中身にする
+      const session = (result as { entries?: unknown } | null)?.entries
+        ? {}
+        : await (await handler("session.get", { body: "{}" })).json();
+      result = {
+        id: request.params.id,
+        name: "Default",
+        entries: session.entries ?? [],
+        ...(result as object),
+      };
     } else if (request.method === "search.query") {
       result = { query: request.params.query, ...(result as object) };
     } else if (

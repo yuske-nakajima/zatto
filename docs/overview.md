@@ -116,7 +116,7 @@ docs/
 
 検索画面、検索語、選択中のエントリ、結果位置は URL から復元する。
 ファイルパネルの `List` / `Folders` / `Favorites` と開閉状態も URL から復元し、検索やエントリ選択と同じブラウザー履歴で移動する。
-`fileView=folders` は内部の `directories` 表示、`fileView=favorites` はお気に入り表示へ対応し、URL に `fileView` がなければ `list`、`panel` がなければ開いた状態として扱う。幅720px以下で `panel` がないときは、`entry` があればプレビュー、なければ一覧から始める。
+`fileView=folders` は内部の `directories` 表示、`fileView=favorites` はお気に入り表示へ対応し、URL に `fileView` がなければ `list`、`panel` がなければ開いた状態として扱う。幅720px以下では、一覧とプレビューのどちらを出すかを `panel` とは別に `show=list` / `show=preview` で持つ。`show` がなければ、`entry` があればプレビュー、なければ一覧を出す。
 検索画面とプレビューの移動はブラウザー履歴へ追加し、入力中は現在の履歴だけを更新する。
 結果一覧のスクロール位置と折りたたみ状態は、各履歴の `history.state` に保存する。
 検索結果から開いたプレビューは表示テキストを選択し、該当位置までスクロールする。

@@ -16,8 +16,6 @@ export type SessionExportOrder = "keep" | "sort";
 interface SessionTransferOptions {
   workspaceId?: string | null;
   workspaceName: string;
-  /** 置き換えで外れるファイル。 */
-  currentEntries: readonly Entry[];
   isCurrentWorkspace?: (id: string | null) => boolean;
   instanceId: string | null;
   applyImportedEntries: (entries: Entry[], mode: SessionImportMode) => void;
@@ -50,11 +48,12 @@ export function useSessionTransfer(options: SessionTransferOptions) {
         !options.isCurrentWorkspace(options.workspaceId ?? null)
       )
         return;
-      if (mode === "replace" && options.currentEntries.length > 0) {
+      if (mode === "replace") {
         const decision = await confirmRemoval({
-          ids: options.currentEntries.map(({ id }) => id),
+          target: { workspaceId: options.workspaceId ?? null },
           title: "Replace files",
-          question: `Replace ${fileCount(options.currentEntries.length)} in workspace “${options.workspaceName}”?`,
+          question: (count) =>
+            `Replace ${fileCount(count)} in workspace “${options.workspaceName}”?`,
           confirmLabel: "Replace",
           alwaysAsk: false,
         });

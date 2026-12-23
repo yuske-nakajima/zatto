@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import type { Entry } from "../server/session.js";
 import type { TextAnchor } from "../shared/review.js";
+import { CopyFeedbackMessage } from "./CopyFeedbackMessage.js";
 import type { CopyFeedback } from "./copy-feedback.js";
 import { Icon } from "./icons.js";
 import { type LinkedPage, linkedPageOf } from "./linked-page.js";
@@ -21,6 +22,8 @@ import type { ReviewThreads } from "./useReviewThreads.js";
 
 interface ViewerProps {
   isHidden?: boolean;
+  /** Whether the file list covers the preview, which keeps its size and scroll position. */
+  isCovered?: boolean;
   filePanelButtonRef?: RefObject<HTMLButtonElement | null>;
   previewTarget?: SearchResultLocator | null;
   searchQuery?: string;
@@ -52,6 +55,7 @@ export interface LinkedPages {
 
 export function Viewer({
   isHidden = false,
+  isCovered = false,
   filePanelButtonRef,
   previewTarget = null,
   searchQuery = "",
@@ -132,7 +136,7 @@ export function Viewer({
     });
   const pageSearch = usePreviewPageSearch({
     iframeRef,
-    isHidden,
+    isHidden: isHidden || isCovered,
     reloadVersion,
     selectedEntryId: selectedEntry?.id,
     onOpen: clearRevealedTarget,
@@ -214,17 +218,7 @@ export function Viewer({
               }
             />
           )}
-          {copyFeedback && (
-            <span
-              className={`copy-feedback copy-feedback--${copyFeedback.kind}`}
-              role={copyFeedback.kind === "error" ? "alert" : "status"}
-            >
-              {copyFeedback.kind === "success" && (
-                <span className="success-dot" aria-hidden="true" />
-              )}
-              {copyFeedback.message}
-            </span>
-          )}
+          <CopyFeedbackMessage feedback={copyFeedback} />
           {!isRemote && (
             <>
               <button
@@ -277,6 +271,7 @@ export function Viewer({
           <ReviewLayer
             iframeRef={iframeRef}
             canvasRef={canvasRef}
+            isShown={!isHidden && !isCovered}
             frameKey={`${selectedEntry.id}:${reloadVersion}`}
             review={
               linkedPage

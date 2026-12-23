@@ -169,13 +169,11 @@ test("つながっても取り直しに失敗したら、成功するまで切�
   expect(screen.getByRole("button", { name: "Open Charlie" })).toBeTruthy();
 });
 
-test("裏のタブは、つなぎ直しても開いているファイルを送らない", async () => {
+test("別のタブを最後に見ていたら、つなぎ直しても開いているファイルを送らない", async () => {
   render(<App />);
   await advance(0);
   await emit("open");
-  const visibility = vi
-    .spyOn(document, "visibilityState", "get")
-    .mockReturnValue("hidden");
+  window.localStorage.setItem("zatto:last-focused-tab", "another-tab");
   await emit("close");
   methods.length = 0;
   await advance(1000);
@@ -183,9 +181,8 @@ test("裏のタブは、つなぎ直しても開いているファイルを送�
   expect(methods).toContain("session.get");
   expect(methods).not.toContain("agentContext.set");
 
-  visibility.mockReturnValue("visible");
   await act(async () => {
-    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
   });
   expect(methods).toContain("agentContext.set");
 });
@@ -212,4 +209,24 @@ test("外の端末のリンクが切れたら、再試行をやめて開き直�
   });
   await emit("open");
   expect(screen.queryByText(/Link expired/)).toBeNull();
+});
+
+test("切断中に開いたプレビューは、つながったら読み直す", async () => {
+  render(<App />);
+  await advance(0);
+  await emit("open");
+  await emit("close");
+  await act(async () => {
+    screen.getByRole("button", { name: "Open Alpha" }).click();
+  });
+  const failed = screen.getByTitle("Alpha preview");
+  await advance(1000);
+  await emit("open");
+  const reloaded = screen.getByTitle("Alpha preview");
+  expect(reloaded).not.toBe(failed);
+
+  await emit("close");
+  await advance(1000);
+  await emit("open");
+  expect(screen.getByTitle("Alpha preview")).toBe(reloaded);
 });

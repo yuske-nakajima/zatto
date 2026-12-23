@@ -26,11 +26,14 @@ const noReviews: ReviewStates = {
 
 let states: ReviewStates;
 let statesFail: boolean;
+/** サーバーにあるファイル。画面の一覧より新しいことがある。 */
+let serverEntries: Entry[];
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
 beforeEach(() => {
   states = noReviews;
   statesFail = false;
+  serverEntries = entries;
   window.history.replaceState(null, "", "/");
   window.localStorage.clear();
   vi.stubGlobal("WebSocket", FakeWebSocket);
@@ -38,6 +41,12 @@ beforeEach(() => {
     rpcFixture(
       async (method) => {
         if (method === "session.get") return Response.json({ entries });
+        if (method === "workspaces.get")
+          return Response.json({
+            id: "default",
+            name: "Default",
+            entries: serverEntries,
+          });
         if (method === "review.list") return Response.json({ threads: [] });
         if (method === "review.request") return Response.json({ text: "" });
         if (method === "review.states")
@@ -152,6 +161,19 @@ describe("コメントが消える操作の確認", () => {
     );
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(sent("session.import")).toBe(0);
+  });
+
+  test("画面の一覧にまだないファイルのコメントも数える", async () => {
+    const user = await open();
+    serverEntries = [...entries, { ...entries[0], id: "new", title: "New" }];
+    states = { ...noReviews, openThreadCounts: { new: 1 } };
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(
+      (await screen.findByRole("dialog", { name: "Remove all files" }))
+        .textContent,
+    ).toContain(
+      "Remove all 3 files from workspace “Default”? This also deletes 1 comment thread",
+    );
   });
 
   test("エラーは閉じるボタンで消せる", async () => {

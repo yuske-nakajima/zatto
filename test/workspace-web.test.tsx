@@ -144,7 +144,6 @@ test("workspace creation activates its returned ID and deletion requires confirm
     <>
       <WorkspaceControls
         state={{ activeWorkspaceId: "default", workspaces: states }}
-        entries={[]}
         reportError={vi.fn()}
       />
       <DialogHost />

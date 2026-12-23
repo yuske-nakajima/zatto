@@ -23,9 +23,10 @@ export function createFolderSessionRemover({
   return async (ids) => {
     if (ids.length === 0) return;
     const decision = await confirmRemoval({
-      ids,
+      target: { ids },
       title: "Remove files",
-      question: `Remove ${fileCount(ids.length)} from workspace “${workspaceName}”?`,
+      question: (count) =>
+        `Remove ${fileCount(count)} from workspace “${workspaceName}”?`,
       confirmLabel: "Remove",
       alwaysAsk: true,
     });

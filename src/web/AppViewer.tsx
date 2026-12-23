@@ -14,6 +14,7 @@ interface AppViewerProps {
   selectedEntry: Entry | null;
   reloadVersion: number;
   isFilePanelVisible: boolean;
+  isCovered: boolean;
   copyFeedback: CopyFeedback | null;
   canPickFiles: boolean;
   isFilePickerOpen: boolean;
@@ -35,6 +36,7 @@ export function AppViewer({
   selectedEntry,
   reloadVersion,
   isFilePanelVisible,
+  isCovered,
   copyFeedback,
   canPickFiles,
   isFilePickerOpen,
@@ -60,6 +62,7 @@ export function AppViewer({
       />
       <Viewer
         isHidden={search.isVisible || docs.isVisible}
+        isCovered={isCovered}
         filePanelButtonRef={search.viewerPanelButtonRef}
         previewTarget={search.previewTarget}
         searchQuery={search.query}

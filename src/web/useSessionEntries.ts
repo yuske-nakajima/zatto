@@ -23,6 +23,7 @@ import type { SessionImportMode } from "./useSessionTransfer.js";
 import { useViewerSocket } from "./useViewerSocket.js";
 
 const LOAD_FAILURE_MESSAGE = "Could not load the session.";
+const WORKSPACE_LOAD_FAILURE_MESSAGE = "Could not load the workspace.";
 
 export function useSessionEntries(
   onSessionUpdate: (workspaceChanged?: boolean) => void,
@@ -217,9 +218,12 @@ export function useSessionEntries(
       setSelectedId(
         resolveSelectedEntryIdAndUpdateUrl(requestedId, workspace.entries),
       );
+      setErrorMessage((current) =>
+        current === WORKSPACE_LOAD_FAILURE_MESSAGE ? null : current,
+      );
       return true;
     } catch {
-      setErrorMessage("Could not load the workspace.");
+      setErrorMessage(WORKSPACE_LOAD_FAILURE_MESSAGE);
       return false;
     }
   }
@@ -278,6 +282,19 @@ export function useSessionEntries(
     onReconnect: reloadAfterReconnect,
     isAccessExpired,
   });
+
+  // 切断中に読み込んだプレビューは、ブラウザーの接続エラーになっている
+  const isFrameLoadedOfflineRef = useRef(false);
+  const recordFrameLoad = useEffectEvent(() => {
+    isFrameLoadedOfflineRef.current = connection !== "connected";
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: どちらかが変わるとプレビューを読み込む
+  useEffect(() => recordFrameLoad(), [selectedId, reloadVersion]);
+  useEffect(() => {
+    if (connection !== "connected" || !isFrameLoadedOfflineRef.current) return;
+    isFrameLoadedOfflineRef.current = false;
+    setReloadVersion((current) => current + 1);
+  }, [connection]);
 
   return {
     isRemote,

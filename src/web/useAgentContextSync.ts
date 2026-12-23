@@ -4,6 +4,11 @@ import type {
   BrowserAgentContext,
 } from "../shared/agent-context.js";
 import { rpcCall } from "../shared/rpc-client.js";
+import {
+  claimLastFocusedTab,
+  isLastFocusedTab,
+  releaseLastFocusedTab,
+} from "./last-focused-tab.js";
 
 interface AgentContextSyncOptions {
   workspaceId?: string | null;
@@ -21,6 +26,16 @@ export function useAgentContextSync({
   enabled,
   connectionVersion = 0,
 }: AgentContextSyncOptions): void {
+  useEffect(() => {
+    if (document.hasFocus()) claimLastFocusedTab();
+    window.addEventListener("focus", claimLastFocusedTab);
+    window.addEventListener("pagehide", releaseLastFocusedTab);
+    return () => {
+      window.removeEventListener("focus", claimLastFocusedTab);
+      window.removeEventListener("pagehide", releaseLastFocusedTab);
+    };
+  }, []);
+
   const syncedConnectionRef = useRef(connectionVersion);
   useEffect(() => {
     const isReconnected = syncedConnectionRef.current !== connectionVersion;
@@ -33,17 +48,9 @@ export function useAgentContextSync({
         workspaceId,
       }).catch(() => undefined);
     };
-    const syncWhenVisible = () => {
-      if (document.visibilityState === "visible") syncContext();
-    };
-    // サーバーは最後に届いた 1 件だけを持つ。つなぎ直しは全部のタブで起きるため、見えているタブだけが送る
-    if (isReconnected) syncWhenVisible();
-    else syncContext();
+    // サーバーは最後に届いた 1 件だけを持つ。つなぎ直しは全部のタブで起きるため、最後に見たタブだけが送る
+    if (!isReconnected || isLastFocusedTab()) syncContext();
     window.addEventListener("focus", syncContext);
-    document.addEventListener("visibilitychange", syncWhenVisible);
-    return () => {
-      window.removeEventListener("focus", syncContext);
-      document.removeEventListener("visibilitychange", syncWhenVisible);
-    };
+    return () => window.removeEventListener("focus", syncContext);
   }, [activeEntryId, enabled, view, workspaceId, connectionVersion]);
 }

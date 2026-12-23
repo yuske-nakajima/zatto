@@ -56,6 +56,8 @@ interface ReviewLayerProps {
   canvasRef: RefObject<HTMLDivElement | null>;
   frameKey: string;
   review: ReviewThreads;
+  /** Whether the user can see the preview; replies are not marked as read while it is covered. */
+  isShown?: boolean;
   /** Set while the preview shows an unregistered page reached by a link; selecting text then offers registration. */
   onCommentOnLinkedPage?: (anchor: TextAnchor) => void;
   /** Text to open a new comment on once the frame loads, carried over from a page registered for commenting. */
@@ -102,6 +104,7 @@ interface HighlightWindow {
 export function ReviewLayer({
   iframeRef,
   canvasRef,
+  isShown = true,
   frameKey,
   review,
   onCommentOnLinkedPage,
@@ -596,7 +599,7 @@ export function ReviewLayer({
           isMaximized={isMaximized}
         >
           <ThreadView
-            isVisible={placement !== "hidden"}
+            isVisible={isShown && placement !== "hidden"}
             seen={seen}
             thread={thread}
             isLocated={!thread.anchor || located.has(thread.id)}

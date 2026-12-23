@@ -86,6 +86,7 @@ export function useReviewThreads(
   }, [refresh, connectionVersion]);
 
   const [requestText, setRequestText] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connectionVersion はつなぎ直したあとに取り直す合図
   useEffect(() => {
     setRequestText(null);
     if (!workspaceId || !entryId) return;
@@ -99,7 +100,7 @@ export function useReviewThreads(
     return () => {
       current = false;
     };
-  }, [workspaceId, entryId]);
+  }, [workspaceId, entryId, connectionVersion]);
 
   const handleMessage = useEffectEvent((message: ServerMessage) => {
     if (

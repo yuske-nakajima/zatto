@@ -1201,8 +1201,7 @@ button:focus-visible,
     grid-template-rows: minmax(0, 1fr);
   }
 
-  .app-shell > .sidebar,
-  .app-shell > .viewer {
+  .app-shell > * {
     grid-area: 1 / 1;
   }
 
@@ -1241,6 +1240,20 @@ button:focus-visible,
   .viewer-canvas {
     padding: var(--spacing-12);
   }
+}
+
+/* 狭い画面の一覧から写したときは、隠れている帯の代わりに一覧の下端へ出す */
+.app-shell > .copy-feedback {
+  position: absolute;
+  z-index: 12;
+  top: auto;
+  right: auto;
+  bottom: var(--spacing-16);
+  left: 50%;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+  box-shadow: 0 4px 12px rgb(15 23 42 / 16%);
+  transform: translateX(-50%);
 }
 
 @media (prefers-reduced-motion: reduce) {

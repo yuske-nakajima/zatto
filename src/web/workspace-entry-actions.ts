@@ -29,9 +29,9 @@ export function workspaceEntryActions({
   async function removeEntry(id: string): Promise<void> {
     const title = entries.find((entry) => entry.id === id)?.title ?? "the file";
     const decision = await confirmRemoval({
-      ids: [id],
+      target: { ids: [id] },
       title: "Remove file",
-      question: `Remove “${title}” from workspace “${workspaceName}”?`,
+      question: () => `Remove “${title}” from workspace “${workspaceName}”?`,
       confirmLabel: "Remove",
       alwaysAsk: false,
     });
@@ -43,11 +43,11 @@ export function workspaceEntryActions({
   }
 
   async function clearEntries(): Promise<void> {
-    if (entries.length === 0) return;
     const decision = await confirmRemoval({
-      ids: entries.map(({ id }) => id),
+      target: { workspaceId },
       title: "Remove all files",
-      question: `Remove all ${fileCount(entries.length)} from workspace “${workspaceName}”?`,
+      question: (count) =>
+        `Remove all ${fileCount(count)} from workspace “${workspaceName}”?`,
       confirmLabel: "Remove all",
       alwaysAsk: true,
     });

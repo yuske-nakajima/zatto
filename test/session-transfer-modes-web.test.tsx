@@ -32,7 +32,6 @@ describe("session transfer modes", () => {
     const { result } = renderHook(() =>
       useSessionTransfer({
         workspaceName: "Default",
-        currentEntries: [],
         instanceId: "managed",
         applyImportedEntries,
         resetSearch,
@@ -73,7 +72,6 @@ describe("session transfer modes", () => {
     const { result } = renderHook(() =>
       useSessionTransfer({
         workspaceName: "Default",
-        currentEntries: [],
         instanceId: null,
         applyImportedEntries: vi.fn(),
         resetSearch: vi.fn(),

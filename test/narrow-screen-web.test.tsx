@@ -169,3 +169,13 @@ test("広い画面で作った履歴へ狭い画面で戻ってもプレビュ�
   expect(list()).toBeNull();
   expect(screen.getByTitle("Bravo preview")).toBeTruthy();
 });
+
+test("一覧から写した結果は、隠れているプレビューの外に出す", async () => {
+  const user = userEvent.setup();
+  const { container } = render(<App />);
+  await user.click(
+    await screen.findByRole("button", { name: "Copy file path /work/b.md" }),
+  );
+  expect((await screen.findByRole("status")).textContent).toBe("Path copied!");
+  expect(container.querySelector(".viewer .copy-feedback")).toBeNull();
+});

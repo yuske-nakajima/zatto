@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { ServerMessage } from "../shared/protocol.js";
 import { rpcCall } from "../shared/rpc-client.js";
 import { AppViewer } from "./AppViewer.js";
+import { CopyFeedbackMessage } from "./CopyFeedbackMessage.js";
 import { DialogHost } from "./dialogs.js";
 import { ErrorNotice } from "./ErrorNotice.js";
 import { FilePanel } from "./FilePanel.js";
@@ -92,6 +93,7 @@ export function App() {
   );
   const docs = useDocsNavigation();
   const filePanel = useFilePanelNavigation(search.flushHistory);
+  const isPreviewCovered = filePanel.isNarrow && filePanel.isVisible;
   const entryReordering = useEntryReordering({
     workspaceId,
     isCurrentWorkspace,
@@ -102,7 +104,6 @@ export function App() {
   const sessionTransfer = useSessionTransfer({
     workspaceId,
     workspaceName,
-    currentEntries: entries,
     isCurrentWorkspace,
     instanceId: serverInstanceId,
     applyImportedEntries,
@@ -217,10 +218,15 @@ export function App() {
             isFilePanelVisible={filePanel.isVisible}
             isMainViewRequested={search.isVisible || docs.isVisible}
             notice={
-              <ErrorNotice
-                message={errorMessage}
-                onDismiss={() => setErrorMessage(null)}
-              />
+              <>
+                <ErrorNotice
+                  message={errorMessage}
+                  onDismiss={() => setErrorMessage(null)}
+                />
+                {isPreviewCovered && (
+                  <CopyFeedbackMessage feedback={copyFeedback} />
+                )}
+              </>
             }
             filePanel={
               // 狭い画面では、一覧に戻ったときにスクロール位置が残るよう、隠している間も描画する
@@ -229,7 +235,6 @@ export function App() {
                   workspaceControls={
                     <WorkspaceControls
                       state={workspaceState}
-                      entries={entries}
                       reportError={setErrorMessage}
                       onView={isRemote ? viewWorkspace : undefined}
                     />
@@ -278,7 +283,8 @@ export function App() {
                 selectedEntry={selectedEntry}
                 reloadVersion={reloadVersion}
                 isFilePanelVisible={filePanel.isVisible}
-                copyFeedback={copyFeedback}
+                isCovered={isPreviewCovered}
+                copyFeedback={isPreviewCovered ? null : copyFeedback}
                 canPickFiles={filePicker.available}
                 isFilePickerOpen={pickerControl.isOpen}
                 onSelect={selectSearchResult}
