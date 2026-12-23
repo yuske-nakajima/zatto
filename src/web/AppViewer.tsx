@@ -14,7 +14,6 @@ interface AppViewerProps {
   selectedEntry: Entry | null;
   reloadVersion: number;
   isFilePanelVisible: boolean;
-  errorMessage: string | null;
   copyFeedback: CopyFeedback | null;
   canPickFiles: boolean;
   isFilePickerOpen: boolean;
@@ -36,7 +35,6 @@ export function AppViewer({
   selectedEntry,
   reloadVersion,
   isFilePanelVisible,
-  errorMessage,
   copyFeedback,
   canPickFiles,
   isFilePickerOpen,
@@ -68,7 +66,6 @@ export function AppViewer({
         selectedEntry={selectedEntry}
         reloadVersion={reloadVersion}
         isFilePanelVisible={isFilePanelVisible}
-        errorMessage={errorMessage}
         copyFeedback={copyFeedback}
         canPickFiles={canPickFiles}
         isFilePickerOpen={isFilePickerOpen}

@@ -4,6 +4,8 @@ import {
   readFilePanelView,
   storeFilePanelView,
 } from "./file-panel-model.js";
+import { NAVIGATION_PARAMETERS } from "./main-view-url.js";
+import { isNarrowScreen } from "./narrow-screen.js";
 
 const FILE_VIEW_PARAMETER = "fileView";
 const PANEL_PARAMETER = "panel";
@@ -57,9 +59,21 @@ export function useFilePanelNavigation(beforePush: () => void) {
     setIsVisibleState(nextIsVisible);
   }
 
+  /**
+   * 狭い画面で、選んだファイルのプレビューへ移る。広い画面では何もしない。
+   *
+   * @param mode - ファイルの選択で履歴が増えたなら replace、増えていなければ push
+   */
+  function showPreviewAfterSelection(mode: "push" | "replace"): void {
+    if (!isVisible || !isNarrowScreen()) return;
+    writeLocation({ view, isVisible: false }, mode, false);
+    setIsVisibleState(false);
+  }
+
   return {
     view,
     isVisible,
+    showPreviewAfterSelection,
     setView,
     setIsVisible,
     toggleVisibility: () => setIsVisible(!isVisible),
@@ -80,7 +94,10 @@ function readLocation(useStoredPreference: boolean): FilePanelLocation {
             : fileView === null && useStoredPreference
               ? readFilePanelView()
               : "list",
-      isVisible: panel !== "closed",
+      isVisible:
+        panel === null && useStoredPreference && isNarrowScreen()
+          ? !parameters.has(NAVIGATION_PARAMETERS.entry)
+          : panel !== "closed",
     };
   } catch {
     return { view: "list", isVisible: true };
@@ -120,7 +137,8 @@ function writeLocation(
       PANEL_PARAMETER,
       !location.isVisible
         ? "closed"
-        : preserveExplicitDefaults && panel === "open"
+        : // 狭い画面では、一覧を見ている間も URL にファイルの指定が入るため、一覧であることを明示する
+          isNarrowScreen() || (preserveExplicitDefaults && panel === "open")
           ? "open"
           : null,
     );

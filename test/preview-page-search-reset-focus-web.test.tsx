@@ -66,7 +66,6 @@ function viewer(selectedEntry: Entry, isHidden: boolean) {
       isHidden={isHidden}
       reloadVersion={0}
       isFilePanelVisible={true}
-      errorMessage={null}
       copyFeedback={null}
       canPickFiles={false}
       isFilePickerOpen={false}

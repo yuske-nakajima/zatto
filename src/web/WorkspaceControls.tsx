@@ -1,11 +1,15 @@
 import { useState } from "react";
+import type { Entry } from "../server/session.js";
 import type { WorkspaceState } from "../server/workspace-state.js";
 import { rpcCall } from "../shared/rpc-client.js";
-import { confirmDialog, promptDialog } from "./dialogs.js";
+import { promptDialog } from "./dialogs.js";
+import { confirmRemoval } from "./review-loss.js";
 import "./workspace.css";
 
 interface WorkspaceControlsProps {
   state: WorkspaceState | null;
+  /** 表示中のワークスペースのファイル。削除で消えるコメントを数える。 */
+  entries: readonly Entry[];
   reportError: (message: string | null) => void;
   /** 指定すると、サーバーの選択を変えずにこの画面だけで切り替え、ワークスペースの管理を隠す。 */
   onView?: (id: string) => void;
@@ -19,6 +23,7 @@ interface WorkspaceControlsProps {
  */
 export function WorkspaceControls({
   state,
+  entries,
   reportError,
   onView,
 }: WorkspaceControlsProps) {
@@ -78,13 +83,18 @@ export function WorkspaceControls({
   }
 
   async function removeWorkspace(): Promise<void> {
-    const confirmed = await confirmDialog({
+    const decision = await confirmRemoval({
+      ids: entries.map(({ id }) => id),
       title: "Delete workspace",
-      message: `Delete workspace “${current?.name}”? Its files remain on disk.`,
+      question: `Delete workspace “${current?.name}”?`,
       confirmLabel: "Delete",
-      tone: "danger",
+      alwaysAsk: true,
     });
-    if (!confirmed) return;
+    if (decision === "cancelled") return;
+    if (decision === "failed") {
+      reportError("Could not update the workspace.");
+      return;
+    }
     void change("delete", activeWorkspaceId);
   }
 

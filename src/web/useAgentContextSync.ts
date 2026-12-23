@@ -10,6 +10,8 @@ interface AgentContextSyncOptions {
   activeEntryId: string | null;
   view: AgentContextView;
   enabled: boolean;
+  /** Changes when the server connection is restored; a restarted server has no context. */
+  connectionVersion?: number;
 }
 
 export function useAgentContextSync({
@@ -17,7 +19,9 @@ export function useAgentContextSync({
   activeEntryId,
   view,
   enabled,
+  connectionVersion = 0,
 }: AgentContextSyncOptions): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connectionVersion はつなぎ直したあとに送り直す合図
   useEffect(() => {
     if (!enabled || !workspaceId) return;
     const context: BrowserAgentContext = { activeEntryId, view };
@@ -30,5 +34,5 @@ export function useAgentContextSync({
     syncContext();
     window.addEventListener("focus", syncContext);
     return () => window.removeEventListener("focus", syncContext);
-  }, [activeEntryId, enabled, view, workspaceId]);
+  }, [activeEntryId, enabled, view, workspaceId, connectionVersion]);
 }

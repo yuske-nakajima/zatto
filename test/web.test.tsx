@@ -319,8 +319,11 @@ describe("App", () => {
       rpcRequest("session.remove", { id: "a" }),
     );
     expect(
-      screen.getByRole("dialog", { name: "Clear all" }).textContent,
-    ).toContain("Remove all entries?");
+      (await screen.findByRole("dialog", { name: "Remove all files" }))
+        .textContent,
+    ).toContain(
+      "Remove all 2 files from workspace “Default”? Files on disk are kept.",
+    );
     await user.click(screen.getByRole("button", { name: "Remove all" }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/rpc",
@@ -460,9 +463,9 @@ describe("App", () => {
     ).toBe("376px");
   });
 
-  test("狭い画面のパネル非表示時に単一のビューアー行を定義する", () => {
+  test("狭い画面では一覧とプレビューの片方だけを出す", () => {
     expect(webStyles).toMatch(
-      /@media \(max-width: 720px\)[\s\S]*?\.app-shell--panel-hidden\s*{[^}]*grid-template-rows:\s*minmax\(420px,\s*1fr\)/,
+      /@media \(max-width: 720px\)[\s\S]*?\.app-shell:not\(\.app-shell--panel-hidden, \.app-shell--main-view\) > \.viewer,\s*\.app-shell--main-view > \.sidebar,[^{]*{[^}]*display:\s*none/,
     );
   });
 
@@ -478,7 +481,7 @@ describe("App", () => {
       /grid-template-columns:\s*var\(--sidebar-width\) 8px minmax\(0,\s*1fr\)/,
     );
     expect(webStyles).toMatch(
-      /@media \(max-width: 720px\)[\s\S]*?\.sidebar-resize-handle\s*{[^}]*display:\s*none/,
+      /@media \(max-width: 720px\)[\s\S]*?\.sidebar-resize-handle,[^{]*{[^}]*display:\s*none/,
     );
     expect(webStyles).toMatch(
       /\.viewer\s*{[\s\S]*?grid-template-rows:\s*64px 1fr/,

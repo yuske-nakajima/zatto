@@ -79,7 +79,6 @@ function viewer(reloadVersion: number) {
       searchQuery="alpha"
       reloadVersion={reloadVersion}
       isFilePanelVisible={true}
-      errorMessage={null}
       copyFeedback={null}
       canPickFiles={false}
       isFilePickerOpen={false}

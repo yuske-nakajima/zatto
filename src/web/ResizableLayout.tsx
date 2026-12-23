@@ -21,6 +21,10 @@ interface ResizableLayoutProps {
   isFilePanelVisible: boolean;
   filePanel: ReactNode;
   viewer: ReactNode;
+  /** 検索かドキュメントを表示しているとき true。狭い画面では、開いているファイルパネルより優先して見せる。 */
+  isMainViewRequested?: boolean;
+  /** どの表示の上にも重ねる通知。 */
+  notice?: ReactNode;
 }
 
 interface SidebarResizeHandleProps {
@@ -36,6 +40,8 @@ export function ResizableLayout({
   isFilePanelVisible,
   filePanel,
   viewer,
+  isMainViewRequested = false,
+  notice,
 }: ResizableLayoutProps) {
   const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
 
@@ -51,7 +57,13 @@ export function ResizableLayout({
 
   return (
     <div
-      className={`app-shell${isFilePanelVisible ? "" : " app-shell--panel-hidden"}`}
+      className={[
+        "app-shell",
+        !isFilePanelVisible && "app-shell--panel-hidden",
+        isMainViewRequested && "app-shell--main-view",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={style}
     >
       {isFilePanelVisible && (
@@ -64,6 +76,7 @@ export function ResizableLayout({
         </>
       )}
       {viewer}
+      {notice}
     </div>
   );
 }

@@ -27,7 +27,6 @@ interface ViewerProps {
   selectedEntry: Entry | null;
   reloadVersion: number;
   isFilePanelVisible: boolean;
-  errorMessage: string | null;
   copyFeedback: CopyFeedback | null;
   canPickFiles: boolean;
   isFilePickerOpen: boolean;
@@ -59,7 +58,6 @@ export function Viewer({
   selectedEntry,
   reloadVersion,
   isFilePanelVisible,
-  errorMessage,
   copyFeedback,
   canPickFiles,
   isFilePickerOpen,
@@ -262,11 +260,6 @@ export function Viewer({
           )}
         </div>
       </header>
-      {errorMessage && (
-        <p className="error-message" role="alert">
-          {errorMessage}
-        </p>
-      )}
       <div className="viewer-canvas" ref={canvasRef}>
         <PreviewPageSearch
           currentIndex={pageSearch.currentIndex}

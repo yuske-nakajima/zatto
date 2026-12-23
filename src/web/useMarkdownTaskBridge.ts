@@ -48,6 +48,7 @@ export function useMarkdownTaskBridge({
         checked: request.checked,
         revision: request.revision,
       });
+      setErrorMessage(null);
       reply({ ok: true, revision });
     } catch {
       setErrorMessage(

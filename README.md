@@ -29,6 +29,10 @@ In the folder view, removing a folder row removes every open session entry in
 that folder and its descendants. Files and folders remain on disk.
 Each folder row shows the number of open files in that subtree. The preview
 header also removes the selected file from the session.
+Removing a file deletes its comments, so zatto asks first when it has any.
+
+In a window up to 720px wide, the file panel and the preview are shown one at a
+time: choosing a file opens its preview, and Back returns to the list.
 
 ## Workspaces
 

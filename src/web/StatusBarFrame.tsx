@@ -13,6 +13,8 @@ interface StatusBarFrameProps {
   onToggleDocs: () => void;
   /** Shown next to the Docs button, such as what reviewing LLMs are doing. */
   activity?: ReactNode;
+  /** Whether the server connection is lost and being retried. */
+  isDisconnected?: boolean;
 }
 
 const DEFAULT_DESCRIPTION = "";
@@ -29,6 +31,7 @@ export function StatusBarFrame({
   docsButtonRef,
   onToggleDocs,
   activity,
+  isDisconnected = false,
 }: StatusBarFrameProps) {
   const [description, setDescription] = useState(DEFAULT_DESCRIPTION);
   const docsDescription = isDocsVisible
@@ -75,7 +78,13 @@ export function StatusBarFrame({
             </span>
             <span className="status-docs-label">Docs</span>
           </button>
-          {activity}
+          {isDisconnected ? (
+            <span className="status-connection" role="status">
+              Disconnected. Reconnecting…
+            </span>
+          ) : (
+            activity
+          )}
         </div>
         <span className="status-bar-description">
           <span key={description}>{description}</span>

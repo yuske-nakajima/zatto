@@ -83,7 +83,7 @@ test("switching clears search, selects available entries, and sends clear to the
       .value,
   ).toBe("research");
   await user.click(screen.getByRole("button", { name: "Clear all" }));
-  await user.click(screen.getByRole("button", { name: "Remove all" }));
+  await user.click(await screen.findByRole("button", { name: "Remove all" }));
   expect(fetch).toHaveBeenCalledWith(
     "/rpc",
     rpcRequest("session.clear", { workspaceId: "research" }),
@@ -144,6 +144,7 @@ test("workspace creation activates its returned ID and deletion requires confirm
     <>
       <WorkspaceControls
         state={{ activeWorkspaceId: "default", workspaces: states }}
+        entries={[]}
         reportError={vi.fn()}
       />
       <DialogHost />
@@ -167,8 +168,9 @@ test("workspace creation activates its returned ID and deletion requires confirm
   );
   await user.click(screen.getByRole("button", { name: "Delete" }));
   expect(
-    screen.getByRole("dialog", { name: "Delete workspace" }).textContent,
-  ).toContain("Delete workspace “Default”? Its files remain on disk.");
+    (await screen.findByRole("dialog", { name: "Delete workspace" }))
+      .textContent,
+  ).toContain("Delete workspace “Default”? Files on disk are kept.");
   await user.click(screen.getByRole("button", { name: "Cancel dialog" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(

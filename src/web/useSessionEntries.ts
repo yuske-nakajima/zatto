@@ -20,6 +20,9 @@ import {
   resolveSelectedEntryIdAndUpdateUrl,
 } from "./session-message.js";
 import type { SessionImportMode } from "./useSessionTransfer.js";
+import { useViewerSocket } from "./useViewerSocket.js";
+
+const LOAD_FAILURE_MESSAGE = "Could not load the session.";
 
 export function useSessionEntries(
   onSessionUpdate: (workspaceChanged?: boolean) => void,
@@ -62,6 +65,8 @@ export function useSessionEntries(
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [searchVersion, setSearchVersion] = useState(0);
+  // つなぎ直すたびに増える。サーバーのメモリーにしかない状態を取り直す合図に使う
+  const [connectionVersion, setConnectionVersion] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pickerCapabilities, setPickerCapabilities] =
     useState<NativePickerCapabilities>({
@@ -115,7 +120,7 @@ export function useSessionEntries(
       })
       .catch(() => {
         if (active) {
-          setErrorMessage("Could not load the session.");
+          setErrorMessage(LOAD_FAILURE_MESSAGE);
         }
       });
     return () => {
@@ -153,38 +158,39 @@ export function useSessionEntries(
     setSelectedId(resolveSelectedEntryIdAndUpdateUrl(null, importedEntries));
   }
 
-  const handleSocketMessage = useEffectEvent((event: MessageEvent) => {
+  const applySession = useEffectEvent(
+    (session: { entries: Entry[] } & Partial<WorkspaceState>): void => {
+      socketUpdateRef.current += 1;
+      const workspaceChanged = applyWorkspace(session);
+      onSessionUpdate(workspaceChanged);
+      setSearchVersion((current) => current + 1);
+      const requestedId = workspaceChanged ? null : selectedId;
+      const shownId = workspaceIdRef.current;
+      if (
+        remoteRef.current &&
+        shownId &&
+        session.activeWorkspaceId !== undefined &&
+        shownId !== session.activeWorkspaceId
+      ) {
+        // 通知は選択中のワークスペースの中身なので、見ているワークスペースは取り直す
+        void showWorkspaceEntries(shownId, requestedId);
+        return;
+      }
+      setEntries(session.entries);
+      setSelectedId(
+        resolveSelectedEntryIdAndUpdateUrl(requestedId, session.entries),
+      );
+    },
+  );
+
+  function handleSocketMessage(event: MessageEvent): void {
     const message = parseServerMessage(event.data);
     if (!message) {
       return;
     }
     publishServerMessage(message);
     if (message.type === "session:update") {
-      socketUpdateRef.current += 1;
-      const workspaceChanged = applyWorkspace(message);
-      onSessionUpdate(workspaceChanged);
-      setSearchVersion((current) => current + 1);
-      const shownId = workspaceIdRef.current;
-      if (
-        remoteRef.current &&
-        shownId &&
-        message.activeWorkspaceId !== undefined &&
-        shownId !== message.activeWorkspaceId
-      ) {
-        // 通知は選択中のワークスペースの中身なので、見ているワークスペースは取り直す
-        void showWorkspaceEntries(
-          shownId,
-          workspaceChanged ? null : selectedId,
-        );
-        return;
-      }
-      setEntries(message.entries);
-      setSelectedId(
-        resolveSelectedEntryIdAndUpdateUrl(
-          workspaceChanged ? null : selectedId,
-          message.entries,
-        ),
-      );
+      applySession(message);
       return;
     }
     if (message.type === "file:changed") {
@@ -193,7 +199,7 @@ export function useSessionEntries(
         setReloadVersion((current) => current + 1);
       }
     }
-  });
+  }
 
   async function showWorkspaceEntries(
     id: string,
@@ -226,14 +232,34 @@ export function useSessionEntries(
     void showWorkspaceEntries(id, null);
   }
 
-  useEffect(() => {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const socket = new WebSocket(
-      `${protocol}//${window.location.host}/ws?client=viewer`,
-    );
-    socket.addEventListener("message", handleSocketMessage);
-    return () => socket.close();
-  }, []);
+  /** Reloads what was missed while disconnected, keeping the open file when it is still registered. */
+  async function reloadAfterReconnect(): Promise<void> {
+    setConnectionVersion((current) => current + 1);
+    const updateVersion = socketUpdateRef.current;
+    try {
+      const session = await rpcCall("session.get", {});
+      if (session.access === "remote" && !remoteRef.current) {
+        remoteRef.current = true;
+        viewedWorkspaceIdRef.current = readRemoteWorkspaceId();
+        setIsRemote(true);
+      }
+      setPickerCapabilities(readNativePickerCapabilities(session));
+      setServerInstanceId(session.serverIdentity?.instanceId ?? null);
+      // 待つ間に届いた通知のほうが新しい
+      if (updateVersion === socketUpdateRef.current) applySession(session);
+      setIsLoaded(true);
+      setErrorMessage((current) =>
+        current === LOAD_FAILURE_MESSAGE ? null : current,
+      );
+    } catch {
+      setErrorMessage(LOAD_FAILURE_MESSAGE);
+    }
+  }
+
+  const { isDisconnected } = useViewerSocket({
+    onMessage: handleSocketMessage,
+    onReconnect: () => void reloadAfterReconnect(),
+  });
 
   return {
     isRemote,
@@ -248,6 +274,8 @@ export function useSessionEntries(
     selectEntry,
     reloadVersion,
     searchVersion,
+    connectionVersion,
+    isDisconnected,
     errorMessage,
     setErrorMessage,
     filePicker: pickerCapabilities.files,

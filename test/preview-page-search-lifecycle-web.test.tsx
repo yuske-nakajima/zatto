@@ -153,7 +153,6 @@ function viewer(
       searchQuery={previewTarget ? "alpha" : ""}
       reloadVersion={0}
       isFilePanelVisible={true}
-      errorMessage={null}
       copyFeedback={null}
       canPickFiles={false}
       isFilePickerOpen={false}
