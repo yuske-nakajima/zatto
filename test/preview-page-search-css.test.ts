@@ -9,7 +9,7 @@ describe("preview page search styles", () => {
     expect(css).toContain("position: absolute");
     expect(css).toContain("max-width: 340px");
     expect(css).toMatch(/width:\s*(?:min\(|calc\()/u);
-    expect(css).toContain("font-size: 13px");
+    expect(css).toContain("font-size: var(--font-size-13)");
     expect(css).toMatch(/min-(?:width|inline-size):\s*2[4-8]px/u);
     expect(css).toContain("border-radius: 8px");
     expect(css).toContain("box-shadow:");

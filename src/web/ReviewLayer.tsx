@@ -44,8 +44,8 @@ const ACTIVE_HIGHLIGHT = "zatto-review-active";
 const STYLE_ATTRIBUTE = "data-zatto-review-styles";
 /** 日本語で 1 行あたりの文字数。WCAG 1.4.8 の上限 40 字と、読む速さが頭打ちになる 20 字台の間をとる */
 const POPOVER_LINE_CHARACTERS = 36;
-/** .review-popover の font-size（rem） */
-const POPOVER_FONT_SCALE = 0.875;
+/** .review-popover の font-size（px） */
+const POPOVER_FONT_SIZE = 14;
 const POPOVER_MARGIN = 16;
 const DOCUMENT_SETTLE_MS = 200;
 /** 返信を待つ表示をやめるまでの時間 */
@@ -1349,10 +1349,7 @@ function attachmentUrl(attachment: ReviewAttachment): string {
 
 /** Width for about 36 characters of body text, narrowed to the preview with a 16px gutter on each side. */
 function popoverWidth(canvasWidth: number): number {
-  const rem =
-    Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
-    16;
-  const ideal = POPOVER_LINE_CHARACTERS * rem * POPOVER_FONT_SCALE + 34;
+  const ideal = POPOVER_LINE_CHARACTERS * POPOVER_FONT_SIZE + 34;
   return Math.max(0, Math.min(ideal, canvasWidth - POPOVER_MARGIN * 2));
 }
 

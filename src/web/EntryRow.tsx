@@ -8,10 +8,13 @@ import { Icon } from "./icons.js";
 import { Menu } from "./Menu.js";
 import { useRemoteAccess } from "./remote-access.js";
 import { useReviewFileState } from "./review-status-context.js";
+import { entryRowKey, rowButtonProps } from "./useRowNavigation.js";
 
 interface EntryRowProps {
   entry: Entry;
   isSelected: boolean;
+  /** Whether Tab reaches this row; the others are reached with the arrow keys. */
+  isTabStop: boolean;
   isDragging?: boolean;
   isDropTarget?: boolean;
   grouped?: boolean;
@@ -34,12 +37,17 @@ interface EntryRowProps {
 interface TooltipState {
   text: string;
   left: number;
-  top: number;
+  top?: number;
+  bottom?: number;
 }
+
+/** 2 行のタイトルが入る高さ。画面の下端でこれより狭ければ、行の上に出す。 */
+const TOOLTIP_SPACE = 72;
 
 export function EntryRow({
   entry,
   isSelected,
+  isTabStop,
   isDragging = false,
   isDropTarget = false,
   grouped = false,
@@ -75,6 +83,7 @@ export function EntryRow({
   return (
     <li
       className={rowClassName}
+      data-row
       onDragOver={
         onDrop
           ? (event) => {
@@ -109,6 +118,7 @@ export function EntryRow({
         </button>
       )}
       <button
+        {...rowButtonProps(entryRowKey(entry.id), isTabStop)}
         className="entry-select"
         data-status-description="Open this file in the preview."
         type="button"
@@ -163,7 +173,11 @@ export function EntryRow({
               className="browser-tooltip entry-tooltip"
               role="tooltip"
               id={tooltipId}
-              style={{ left: tooltip.left, top: tooltip.top }}
+              style={{
+                left: tooltip.left,
+                top: tooltip.top ?? "auto",
+                bottom: tooltip.bottom,
+              }}
             >
               {tooltip.text}
             </span>
@@ -173,9 +187,14 @@ export function EntryRow({
       {!isRemote && (
         <span className="entry-actions">
           {onFavorite && (
-            <FavoriteButton entry={entry} onFavorite={onFavorite} />
+            <FavoriteButton
+              entry={entry}
+              isTabStop={isTabStop}
+              onFavorite={onFavorite}
+            />
           )}
           <Menu
+            isTabStop={isTabStop}
             label={`Actions for ${entry.title}`}
             description="Copy the path of this file, move it, or remove it."
             glyph={<MoreGlyph />}
@@ -219,7 +238,9 @@ export function EntryRow({
     setTooltip({
       text,
       left: Math.max(12, bounds.left),
-      top: bounds.bottom + 8,
+      ...(bounds.bottom + TOOLTIP_SPACE > window.innerHeight
+        ? { bottom: window.innerHeight - bounds.top + 8 }
+        : { top: bounds.bottom + 8 }),
     });
   }
 }

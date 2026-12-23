@@ -4,6 +4,7 @@ import "./favorites.css";
 
 interface FavoriteButtonProps {
   entry: Entry;
+  isTabStop?: boolean;
   onFavorite: (id: string, favorite: boolean) => Promise<void>;
 }
 /**
@@ -12,7 +13,11 @@ interface FavoriteButtonProps {
  * @returns Star control with pressed and pending states
  * @throws Never; the action reports request errors through the viewer
  */
-export function FavoriteButton({ entry, onFavorite }: FavoriteButtonProps) {
+export function FavoriteButton({
+  entry,
+  isTabStop = true,
+  onFavorite,
+}: FavoriteButtonProps) {
   const [pending, setPending] = useState(false);
   async function toggle(): Promise<void> {
     setPending(true);
@@ -26,6 +31,7 @@ export function FavoriteButton({ entry, onFavorite }: FavoriteButtonProps) {
     <button
       type="button"
       className="entry-favorite icon-button"
+      tabIndex={isTabStop ? 0 : -1}
       aria-label={`Favorite ${entry.title}`}
       aria-pressed={Boolean(entry.favorite)}
       disabled={pending}

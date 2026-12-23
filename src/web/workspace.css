@@ -16,7 +16,7 @@
   color: inherit;
   background: var(--color-bg-surface);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-13);
   font-weight: 600;
   text-overflow: ellipsis;
 }

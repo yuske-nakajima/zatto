@@ -28,6 +28,8 @@ Double-click the divider to restore the default width.
 The **…** menu of a file row copies its path, moves it up or down, or removes it
 from the workspace. Row buttons appear when you point at the row, select it, or
 reach it with the keyboard, and are always shown on touch screens.
+In the list, the up and down arrow keys move between rows and Enter opens the
+focused file; in Folders, the right and left arrow keys open and close a folder.
 In the folder view, the **…** menu of a folder copies its path or removes every
 file in that folder and its descendants from the workspace. Files and folders
 remain on disk. Each folder row shows the number of open files in that subtree.
