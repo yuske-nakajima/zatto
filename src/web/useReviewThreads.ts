@@ -48,13 +48,15 @@ export interface ReviewThreads {
  * Loads the review threads of the selected entry and the review states, following server updates.
  * @param workspaceId - Displayed workspace
  * @param entryId - Selected entry
- * @param reportError - Visible error reporter
+ * @param reportError - Visible error reporter; null clears the previous failure
+ * @param connectionVersion - Changes when the server connection is restored, to load the states again
  * @returns Threads, review states, and operations
  */
 export function useReviewThreads(
   workspaceId: string | null,
   entryId: string | null,
-  reportError: (message: string) => void,
+  reportError: (message: string | null) => void,
+  connectionVersion = 0,
 ): ReviewThreads {
   const [threads, setThreads] = useState<ReviewThread[]>([]);
   const [states, setStates] = useState<ReviewStates>({
@@ -78,11 +80,13 @@ export function useReviewThreads(
     }
   }, [workspaceId, entryId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connectionVersion はつなぎ直したあとに取り直す合図
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, connectionVersion]);
 
   const [requestText, setRequestText] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connectionVersion はつなぎ直したあとに取り直す合図
   useEffect(() => {
     setRequestText(null);
     if (!workspaceId || !entryId) return;
@@ -96,7 +100,7 @@ export function useReviewThreads(
     return () => {
       current = false;
     };
-  }, [workspaceId, entryId]);
+  }, [workspaceId, entryId, connectionVersion]);
 
   const handleMessage = useEffectEvent((message: ServerMessage) => {
     if (
@@ -116,12 +120,13 @@ export function useReviewThreads(
   );
 
   const isSessionLoaded = workspaceId !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connectionVersion はつなぎ直したあとに取り直す合図
   useEffect(() => {
     if (!isSessionLoaded) return;
     void rpcCall("review.states", {})
       .then(setStates)
       .catch(() => undefined);
-  }, [isSessionLoaded]);
+  }, [isSessionLoaded, connectionVersion]);
 
   async function run(
     operation: () => Promise<unknown>,
@@ -130,6 +135,7 @@ export function useReviewThreads(
     try {
       await operation();
       await refresh();
+      reportError(null);
       return true;
     } catch {
       reportError(failure);

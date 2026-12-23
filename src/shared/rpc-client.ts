@@ -24,6 +24,16 @@ export class RpcClientError extends Error {
   }
 }
 
+/** A response rejected before reaching the JSON-RPC endpoint. */
+export class RpcHttpError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`JSON-RPC HTTP ${status}`);
+    this.name = "RpcHttpError";
+    this.status = status;
+  }
+}
+
 let nextId = 0;
 /** Sends one request and rejects transport, envelope, and result contract violations. */
 export async function rpcCall<M extends RpcMethod>(
@@ -41,7 +51,7 @@ export async function rpcCall<M extends RpcMethod>(
       ...(options.signal ? { signal: options.signal } : {}),
     },
   );
-  if (!response.ok) throw new Error(`JSON-RPC HTTP ${response.status}`);
+  if (!response.ok) throw new RpcHttpError(response.status);
   const value: unknown = await response.json();
   if (
     !object(value) ||

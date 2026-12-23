@@ -120,8 +120,10 @@ describe("folder session removal", () => {
     const user = await renderAppInFolderView();
     await user.click(getFolderRemovalButton("/workspace/reports", 2));
 
-    const dialog = screen.getByRole("dialog", { name: "Remove from session" });
-    expect(dialog.textContent).toContain("Remove 2 files from this session?");
+    const dialog = await screen.findByRole("dialog", { name: "Remove files" });
+    expect(dialog.textContent).toContain(
+      "Remove 2 files from workspace “Default”?",
+    );
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(deleteRequests(fetchMock)).toHaveLength(0);
@@ -132,8 +134,8 @@ describe("folder session removal", () => {
     const user = await renderAppInFolderView();
     await user.click(getFolderRemovalButton("/workspace/reports", 2));
     expect(
-      screen.getByRole("dialog", { name: "Remove from session" }).textContent,
-    ).toContain("Remove 2 files from this session?");
+      (await screen.findByRole("dialog", { name: "Remove files" })).textContent,
+    ).toContain("Remove 2 files from workspace “Default”?");
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(deleteRequests(fetchMock)).toHaveLength(1));
@@ -149,8 +151,8 @@ describe("folder session removal", () => {
     await user.click(getFolderRemovalButton("/workspace/reports/daily", 1));
 
     expect(
-      screen.getByRole("dialog", { name: "Remove from session" }).textContent,
-    ).toContain("Remove 1 file from this session?");
+      (await screen.findByRole("dialog", { name: "Remove files" })).textContent,
+    ).toContain("Remove 1 file from workspace “Default”?");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -159,10 +161,10 @@ describe("folder session removal", () => {
     mockSessionFetch(false);
     const user = await renderAppInFolderView();
     await user.click(getFolderRemovalButton("/workspace/reports", 2));
-    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Could not remove the files from the session.",
+      "Could not remove the files.",
     );
   });
 });

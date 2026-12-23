@@ -31,6 +31,7 @@ describe("session transfer modes", () => {
     });
     const { result } = renderHook(() =>
       useSessionTransfer({
+        workspaceName: "Default",
         instanceId: "managed",
         applyImportedEntries,
         resetSearch,
@@ -70,6 +71,7 @@ describe("session transfer modes", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const { result } = renderHook(() =>
       useSessionTransfer({
+        workspaceName: "Default",
         instanceId: null,
         applyImportedEntries: vi.fn(),
         resetSearch: vi.fn(),

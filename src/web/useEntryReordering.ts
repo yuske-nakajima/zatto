@@ -64,7 +64,7 @@ export function useEntryReordering({
         current === reorderedEntries ? previousEntries : current,
       );
       setErrorMessage("Could not reorder the entries.");
-    }
+    } else if (reordered) setErrorMessage(null);
   }
 
   /** お気に入りだけを並べ替える。List の順は変えない。 */
@@ -95,7 +95,7 @@ export function useEntryReordering({
         current === reorderedEntries ? previousEntries : current,
       );
       setErrorMessage("Could not reorder the favorites.");
-    }
+    } else if (reordered) setErrorMessage(null);
   }
 
   return {

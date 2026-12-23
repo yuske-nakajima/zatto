@@ -30,7 +30,7 @@
           <tr><td>ビューアーを開く</td><td><code>session.get</code></td><td>表示順のエントリ、サーバー識別子、選択機能の利用可否を読み込みます。</td></tr>
           <tr><td>ファイルを選択</td><td><code>GET /f/:id/</code></td><td>プレビューiframeへHTML、またはHTMLへ変換したMarkdownを読み込みます。相対リソースには<code>GET /f/:id/*</code>を使います。</td></tr>
           <tr><td>Docsページを開く</td><td><code>GET /docs/*</code></td><td>セッションエントリを作らず、選択した言語とページを同一オリジンのiframeへ読み込みます。</td></tr>
-          <tr><td>セッション・ファイル変更を受信</td><td><code>WS /ws</code></td><td>ファイルパネル、プレビュー、検索状態を更新します。</td></tr>
+          <tr><td>セッション・ファイル変更を受信</td><td><code>WS /ws</code></td><td>ファイルパネル、プレビュー、検索状態を更新します。接続が切れるとステータスバーに表示してつなぎ直しを続け、つながったら開いているプレビューを読み直さずにセッションを取り直します。</td></tr>
           <tr><td>コメントのスレッドを読み込む</td><td><code>review.list</code> / <code>review.states</code></td><td>選択中ファイルのスレッド、レビュー中のファイル、未解決のスレッド数を読み込み、<code>review:update</code>と<code>review:states</code>の通知に追従します。ファイル一覧にはスレッド数を表示し、レビュー中はIn reviewを付けます。</td></tr>
           <tr><td>Comment / Reply</td><td><code>review.create</code> / <code>review.reply</code></td><td>貼り付けやドロップした画像と一緒にスレッドを保存し、強調表示を更新します。送信したコメントは編集・削除できません。</td></tr>
           <tr><td>Resolve / Reopen</td><td><code>review.resolve</code></td><td>解決したスレッドは強調表示しません。</td></tr>
@@ -41,10 +41,10 @@
           <tr><td>Select HTML or Markdown files</td><td><code>session.pickFiles</code></td><td>ネイティブファイル選択を開き、追加した最初のエントリを選択します。</td></tr>
           <tr><td>Add folder…</td><td><code>session.pickDirectory</code></td><td>選択した直下・再帰範囲を使い、追加した最初のエントリを選択します。</td></tr>
           <tr><td>ドラッグで並べ替え</td><td><code>session.reorder</code></td><td>完全な表示順を永続化します。</td></tr>
-          <tr><td>ファイル行またはプレビューから1件削除</td><td><code>session.remove</code></td><td>ディスク上のファイルを削除せず、選択中のエントリをセッションから外します。</td></tr>
-          <tr><td>フォルダー行を削除</td><td><code>session.removeMany</code></td><td>配下の全セッションエントリを原子的に削除します。</td></tr>
+          <tr><td>ファイル行またはプレビューから1件削除</td><td><code>session.remove</code></td><td>ディスク上のファイルを削除せず、エントリをセッションから外します。コメントのあるファイルとレビュー中のファイルでは、<code>review.states</code>から数えたスレッド数を示して確認します。</td></tr>
+          <tr><td>フォルダー行を削除</td><td><code>session.removeMany</code></td><td>確認後、配下の全セッションエントリを原子的に削除します。</td></tr>
           <tr><td>セッションを消去</td><td><code>session.clear</code></td><td>確認後、全セッションエントリを削除します。</td></tr>
-          <tr><td>Import workspace…</td><td><code>session.import</code></td><td>選択したモードに従い、全置換または未登録パスの追加を行います。</td></tr>
+          <tr><td>Import workspace…</td><td><code>session.import</code></td><td>選択したモードに従い、全置換または未登録パスの追加を行います。全置換でコメントが消えるときは確認します。</td></tr>
           <tr><td>Export workspace…</td><td><code>session.export</code></td><td>セッションを変更せず、表示順またはパス順のJSONをダウンロードします。</td></tr>
           <tr><td>選択・メイン表示を変更</td><td><code>agentContext.set</code></td><td>読み取り専用のエージェントクライアント向けに、一時的なパスと表示状態を通知します。</td></tr>
         </tbody>

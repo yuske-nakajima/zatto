@@ -402,12 +402,14 @@ describe("登録先の振り分け", () => {
 
     const linked = store.addRoutedEntries([paths.a], undefined);
     const unlinked = store.addRoutedEntries([paths.c], undefined);
-    await store.deleteWorkspace(temporary.id);
-
-    await expect(linked).resolves.toMatchObject({
-      files: [{ workspaceId: research.id, status: "added" }],
-    });
-    await expect(unlinked).rejects.toThrow("no longer exists");
+    // 削除を待つ間に拒否されるため、結果の受け取りを先に付ける
+    await Promise.all([
+      store.deleteWorkspace(temporary.id),
+      expect(linked).resolves.toMatchObject({
+        files: [{ workspaceId: research.id, status: "added" }],
+      }),
+      expect(unlinked).rejects.toThrow("no longer exists"),
+    ]);
   });
 
   test("ファイルがないパスは登録せず、提案にも含めない", async () => {

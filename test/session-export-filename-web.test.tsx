@@ -39,6 +39,7 @@ describe("session export filename", () => {
     );
     const { result } = renderHook(() =>
       useSessionTransfer({
+        workspaceName: "Default",
         instanceId: null,
         applyImportedEntries: vi.fn(),
         resetSearch: vi.fn(),

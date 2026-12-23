@@ -1,8 +1,10 @@
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import type { Entry } from "../server/session.js";
 import type { TextAnchor } from "../shared/review.js";
+import { CopyFeedbackMessage } from "./CopyFeedbackMessage.js";
 import type { CopyFeedback } from "./copy-feedback.js";
 import { Icon } from "./icons.js";
+import { claimLastFocusedTab } from "./last-focused-tab.js";
 import { type LinkedPage, linkedPageOf } from "./linked-page.js";
 import {
   applyMarkdownWidth,
@@ -21,13 +23,16 @@ import type { ReviewThreads } from "./useReviewThreads.js";
 
 interface ViewerProps {
   isHidden?: boolean;
+  /** Whether the file list covers the preview, which keeps its size and scroll position. */
+  isCovered?: boolean;
   filePanelButtonRef?: RefObject<HTMLButtonElement | null>;
   previewTarget?: SearchResultLocator | null;
   searchQuery?: string;
   selectedEntry: Entry | null;
   reloadVersion: number;
+  /** Reports whether the selected file itself could be loaded, once per load. */
+  onPreviewLoad?: (isLoaded: boolean) => void;
   isFilePanelVisible: boolean;
-  errorMessage: string | null;
   copyFeedback: CopyFeedback | null;
   canPickFiles: boolean;
   isFilePickerOpen: boolean;
@@ -53,13 +58,14 @@ export interface LinkedPages {
 
 export function Viewer({
   isHidden = false,
+  isCovered = false,
   filePanelButtonRef,
   previewTarget = null,
   searchQuery = "",
   selectedEntry,
   reloadVersion,
+  onPreviewLoad,
   isFilePanelVisible,
-  errorMessage,
   copyFeedback,
   canPickFiles,
   isFilePickerOpen,
@@ -84,6 +90,23 @@ export function Viewer({
   useEffect(() => {
     setLinkedPage(null);
   }, [selectedEntry?.id, reloadVersion]);
+
+  const frameKey = `${selectedEntry?.id}:${reloadVersion}`;
+  const loadedFrameKeyRef = useRef<string | null>(null);
+  function handleFrameLoad(): void {
+    const frame = iframeRef.current;
+    if (loadedFrameKeyRef.current !== frameKey) {
+      loadedFrameKeyRef.current = frameKey;
+      // 接続できないときにブラウザーが出すエラーのページは、別のオリジンなので読めない
+      onPreviewLoad?.(Boolean(frame?.contentDocument));
+    }
+    try {
+      // 本文を押したときの focus は、iframe の中にだけ届く
+      frame?.contentWindow?.addEventListener("focus", claimLastFocusedTab);
+    } catch {
+      // 別のオリジンのページには付けられない
+    }
+  }
 
   /** Opens a registered linked page as the selected entry; otherwise remembers it to offer registration. */
   function detectLinkedPage(): void {
@@ -134,7 +157,7 @@ export function Viewer({
     });
   const pageSearch = usePreviewPageSearch({
     iframeRef,
-    isHidden,
+    isHidden: isHidden || isCovered,
     reloadVersion,
     selectedEntryId: selectedEntry?.id,
     onOpen: clearRevealedTarget,
@@ -216,17 +239,7 @@ export function Viewer({
               }
             />
           )}
-          {copyFeedback && (
-            <span
-              className={`copy-feedback copy-feedback--${copyFeedback.kind}`}
-              role={copyFeedback.kind === "error" ? "alert" : "status"}
-            >
-              {copyFeedback.kind === "success" && (
-                <span className="success-dot" aria-hidden="true" />
-              )}
-              {copyFeedback.message}
-            </span>
-          )}
+          <CopyFeedbackMessage feedback={copyFeedback} />
           {!isRemote && (
             <>
               <button
@@ -262,11 +275,6 @@ export function Viewer({
           )}
         </div>
       </header>
-      {errorMessage && (
-        <p className="error-message" role="alert">
-          {errorMessage}
-        </p>
-      )}
       <div className="viewer-canvas" ref={canvasRef}>
         <PreviewPageSearch
           currentIndex={pageSearch.currentIndex}
@@ -284,7 +292,8 @@ export function Viewer({
           <ReviewLayer
             iframeRef={iframeRef}
             canvasRef={canvasRef}
-            frameKey={`${selectedEntry.id}:${reloadVersion}`}
+            isShown={!isHidden && !isCovered}
+            frameKey={frameKey}
             review={
               linkedPage
                 ? { ...review, threads: [], activeReview: null }
@@ -314,10 +323,11 @@ export function Viewer({
         {selectedEntry ? (
           <iframe
             ref={iframeRef}
-            key={`${selectedEntry.id}:${reloadVersion}`}
+            key={frameKey}
             title={`${selectedEntry.title} preview`}
             src={`/f/${encodeURIComponent(selectedEntry.id)}/`}
             onLoad={() => {
+              handleFrameLoad();
               applyMarkdownWidth(iframeRef.current, markdownWidth);
               detectLinkedPage();
               if (!pageSearch.isOpen) revealTarget();

@@ -1,6 +1,6 @@
 .app-frame {
   display: grid;
-  height: 100vh;
+  height: 100dvh;
   min-height: 0;
   grid-template-rows: minmax(0, 1fr) 21px;
   overflow: hidden;
@@ -29,6 +29,16 @@
 .status-bar-left {
   display: flex;
   align-items: center;
+}
+
+.status-bar:has(.status-connection) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.status-connection {
+  margin-left: var(--spacing-8);
+  color: var(--color-text-primary);
+  white-space: nowrap;
 }
 
 .status-docs-button {

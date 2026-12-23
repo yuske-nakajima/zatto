@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { WorkspaceState } from "../server/workspace-state.js";
 import { rpcCall } from "../shared/rpc-client.js";
-import { confirmDialog, promptDialog } from "./dialogs.js";
+import { promptDialog } from "./dialogs.js";
+import { confirmRemoval } from "./review-loss.js";
 import "./workspace.css";
 
 interface WorkspaceControlsProps {
@@ -78,13 +79,18 @@ export function WorkspaceControls({
   }
 
   async function removeWorkspace(): Promise<void> {
-    const confirmed = await confirmDialog({
+    const decision = await confirmRemoval({
+      target: { workspaceId: activeWorkspaceId },
       title: "Delete workspace",
-      message: `Delete workspace “${current?.name}”? Its files remain on disk.`,
+      question: () => `Delete workspace “${current?.name}”?`,
       confirmLabel: "Delete",
-      tone: "danger",
+      alwaysAsk: true,
     });
-    if (!confirmed) return;
+    if (decision === "cancelled") return;
+    if (decision === "failed") {
+      reportError("Could not update the workspace.");
+      return;
+    }
     void change("delete", activeWorkspaceId);
   }
 

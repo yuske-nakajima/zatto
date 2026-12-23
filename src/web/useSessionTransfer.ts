@@ -6,6 +6,7 @@ import {
   type SessionExchange,
   sortSessionExchangeEntriesByPath,
 } from "../shared/session-exchange.js";
+import { confirmRemoval, fileCount } from "./review-loss.js";
 import { workspaceParams } from "./workspace-request.js";
 
 export type SessionTransferPending = "import" | "export" | null;
@@ -14,6 +15,7 @@ export type SessionExportOrder = "keep" | "sort";
 
 interface SessionTransferOptions {
   workspaceId?: string | null;
+  workspaceName: string;
   isCurrentWorkspace?: (id: string | null) => boolean;
   instanceId: string | null;
   applyImportedEntries: (entries: Entry[], mode: SessionImportMode) => void;
@@ -46,6 +48,18 @@ export function useSessionTransfer(options: SessionTransferOptions) {
         !options.isCurrentWorkspace(options.workspaceId ?? null)
       )
         return;
+      if (mode === "replace") {
+        const decision = await confirmRemoval({
+          target: { workspaceId: options.workspaceId ?? null },
+          title: "Replace files",
+          question: (count) =>
+            `Replace ${fileCount(count)} in workspace “${options.workspaceName}”?`,
+          confirmLabel: "Replace",
+          alwaysAsk: false,
+        });
+        if (decision === "cancelled") return;
+        if (decision === "failed") throw new Error("Review states unavailable");
+      }
       const session = await rpcCall("session.import", {
         exchange,
         mode,

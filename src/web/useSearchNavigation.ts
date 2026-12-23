@@ -48,7 +48,10 @@ export function useSearchNavigation(
   useEffect(() => replaceSearchLocation(initialLocation), [initialLocation]);
   useEffect(() => {
     if (wasVisibleRef.current && !isVisible) {
-      (triggerRef.current ?? viewerPanelButtonRef.current)?.focus();
+      triggerRef.current?.focus();
+      // 一覧を閉じているか、狭い画面で隠しているときは、検索のボタンにフォーカスが移らない
+      if (!triggerRef.current || document.activeElement !== triggerRef.current)
+        viewerPanelButtonRef.current?.focus();
     }
     wasVisibleRef.current = isVisible;
   }, [isVisible]);

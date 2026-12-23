@@ -1,46 +1,71 @@
-import { confirmDialog } from "./dialogs.js";
+import type { Entry } from "../server/session.js";
+import { confirmRemoval, fileCount } from "./review-loss.js";
 import { requestSessionChange } from "./session-change.js";
 import { workspaceParams } from "./workspace-request.js";
 
+interface WorkspaceEntryActionOptions {
+  /** Workspace shown in the browser. */
+  workspaceId: string | null;
+  workspaceName: string;
+  entries: readonly Entry[];
+  /** Shows a failure, or clears the previous one with null after a success. */
+  reportError: (message: string | null) => void;
+}
+
 /**
- * Binds destructive entry actions to the workspace currently displayed.
- * @param workspaceId - Workspace shown in the browser
- * @param hasEntries - Whether the active collection is nonempty
- * @param reportError - Visible error reporter
- * @returns Individual and confirmed bulk removal actions
+ * Binds entry changes to the workspace currently displayed.
+ * @param options - Displayed workspace, its entries, and the error reporter
+ * @returns Removal actions that ask before comments are lost, and the favorite toggle
  * @throws Never; request failures are reported to the user
  */
-export function workspaceEntryActions(
-  workspaceId: string | null,
-  hasEntries: boolean,
-  reportError: (message: string) => void,
-) {
+export function workspaceEntryActions({
+  workspaceId,
+  workspaceName,
+  entries,
+  reportError,
+}: WorkspaceEntryActionOptions) {
   const params = workspaceParams(workspaceId);
+
   async function removeEntry(id: string): Promise<void> {
-    if (!(await requestSessionChange("session.remove", { ...params, id })))
-      reportError("Could not remove the entry.");
-  }
-  async function clearEntries(): Promise<void> {
-    if (!hasEntries) return;
-    const confirmed = await confirmDialog({
-      title: "Clear all",
-      message: "Remove all entries?",
-      confirmLabel: "Remove all",
-      tone: "danger",
+    const title = entries.find((entry) => entry.id === id)?.title ?? "the file";
+    const decision = await confirmRemoval({
+      target: { ids: [id] },
+      title: "Remove file",
+      question: () => `Remove “${title}” from workspace “${workspaceName}”?`,
+      confirmLabel: "Remove",
+      alwaysAsk: false,
     });
-    if (!confirmed) return;
-    if (!(await requestSessionChange("session.clear", params)))
-      reportError("Could not remove all entries.");
+    if (decision === "cancelled") return;
+    const removed =
+      decision === "confirmed" &&
+      (await requestSessionChange("session.remove", { ...params, id }));
+    reportError(removed ? null : "Could not remove the file.");
   }
+
+  async function clearEntries(): Promise<void> {
+    const decision = await confirmRemoval({
+      target: { workspaceId },
+      title: "Remove all files",
+      question: (count) =>
+        `Remove all ${fileCount(count)} from workspace “${workspaceName}”?`,
+      confirmLabel: "Remove all",
+      alwaysAsk: true,
+    });
+    if (decision === "cancelled") return;
+    const cleared =
+      decision === "confirmed" &&
+      (await requestSessionChange("session.clear", params));
+    reportError(cleared ? null : "Could not remove all files.");
+  }
+
   async function setFavorite(id: string, favorite: boolean): Promise<void> {
-    if (
-      !(await requestSessionChange("session.setFavorite", {
-        ...params,
-        id,
-        favorite,
-      }))
-    )
-      reportError("Could not update the favorite.");
+    const updated = await requestSessionChange("session.setFavorite", {
+      ...params,
+      id,
+      favorite,
+    });
+    reportError(updated ? null : "Could not update the favorite.");
   }
+
   return { removeEntry, clearEntries, setFavorite };
 }

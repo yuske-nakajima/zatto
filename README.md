@@ -29,6 +29,10 @@ In the folder view, removing a folder row removes every open session entry in
 that folder and its descendants. Files and folders remain on disk.
 Each folder row shows the number of open files in that subtree. The preview
 header also removes the selected file from the session.
+Removing a file deletes its comments, so zatto asks first when it has any.
+
+In a window up to 720px wide, the file panel and the preview are shown one at a
+time: choosing a file opens its preview, and Back returns to the list.
 
 ## Workspaces
 
@@ -285,7 +289,7 @@ npx @yuske-nakajima/zatto --host 100.64.0.1
 ```
 
 On start, the command prints a URL with a token to standard error. Open it once on the other device; the browser remembers the token.
-The token changes each time the server starts. `0.0.0.0` listens on every address and prints a URL for each one.
+The token changes each time the server starts, and devices using the previous URL show that the link expired. `0.0.0.0` listens on every address and prints a URL for each one.
 `--host` does not apply to a server that is already running; stop it with `--stop` and start it again.
 
 Other devices can only view files.

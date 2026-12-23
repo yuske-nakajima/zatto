@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { ServerMessage } from "../shared/protocol.js";
 import { rpcCall } from "../shared/rpc-client.js";
 import { AppViewer } from "./AppViewer.js";
+import { CopyFeedbackMessage } from "./CopyFeedbackMessage.js";
 import { DialogHost } from "./dialogs.js";
+import { ErrorNotice } from "./ErrorNotice.js";
 import { FilePanel } from "./FilePanel.js";
 import { createFolderSessionRemover } from "./folder-session-removal.js";
 import { ResizableLayout } from "./ResizableLayout.js";
@@ -40,7 +42,10 @@ export function App() {
     selectedId,
     selectEntry: selectSessionEntry,
     reloadVersion,
+    recordPreviewLoad,
     searchVersion,
+    connectionVersion,
+    connection,
     errorMessage,
     setErrorMessage,
     filePicker,
@@ -57,6 +62,8 @@ export function App() {
     resetCopyFeedback();
   });
   const workspaceId = workspaceState?.activeWorkspaceId ?? null;
+  const workspaceName =
+    workspaceState?.workspaces.find(({ id }) => id === workspaceId)?.name ?? "";
   const pickerControl = useNativeEntryPicker({
     workspaceId,
     isCurrentWorkspace,
@@ -70,6 +77,7 @@ export function App() {
     isRemote ? null : workspaceId,
     selectedId,
     setErrorMessage,
+    connectionVersion,
   );
   const [requestedThreadId, setRequestedThreadId] = useState<string | null>(
     null,
@@ -86,6 +94,7 @@ export function App() {
   );
   const docs = useDocsNavigation();
   const filePanel = useFilePanelNavigation(search.flushHistory);
+  const isPreviewCovered = filePanel.isNarrow && filePanel.isVisible;
   const entryReordering = useEntryReordering({
     workspaceId,
     isCurrentWorkspace,
@@ -95,6 +104,7 @@ export function App() {
   });
   const sessionTransfer = useSessionTransfer({
     workspaceId,
+    workspaceName,
     isCurrentWorkspace,
     instanceId: serverInstanceId,
     applyImportedEntries,
@@ -112,13 +122,18 @@ export function App() {
     activeEntryId: selectedEntry?.id ?? null,
     view: mainView,
     enabled: isSessionLoaded && !isRemote,
+    connectionVersion,
   });
   function selectEntry(id: string): void {
     resetCopyFeedback();
     search.flushHistory();
     docs.hide();
+    const previousUrl = window.location.href;
     selectSessionEntry(id);
     search.showPreview();
+    filePanel.showPreviewAfterSelection(
+      window.location.href === previousUrl ? "push" : "replace",
+    );
   }
   const showRequestedEntry = useEffectEvent((message: ServerMessage) => {
     if (message.type === "viewer:show" && message.workspaceId === workspaceId)
@@ -135,6 +150,7 @@ export function App() {
         workspaceId,
         paths: [absPath],
       });
+      setErrorMessage(null);
       return result.resolved[0]?.id ?? null;
     } catch {
       setErrorMessage("Could not register the page.");
@@ -153,12 +169,14 @@ export function App() {
     resetCopyFeedback();
     selectSessionEntry(id, "none");
     search.openResult(id, locator);
+    filePanel.showPreviewAfterSelection("replace");
   }
-  const { removeEntry, clearEntries, setFavorite } = workspaceEntryActions(
+  const { removeEntry, clearEntries, setFavorite } = workspaceEntryActions({
     workspaceId,
-    entries.length > 0,
-    setErrorMessage,
-  );
+    workspaceName,
+    entries,
+    reportError: setErrorMessage,
+  });
   function openSearch(): void {
     docs.hide();
     search.open();
@@ -179,6 +197,7 @@ export function App() {
           isDocsVisible={docs.isVisible}
           docsButtonRef={docs.triggerRef}
           onToggleDocs={toggleDocs}
+          connection={connection}
           activity={
             isRemote ? null : (
               <ReviewStatusBar
@@ -198,8 +217,21 @@ export function App() {
         >
           <ResizableLayout
             isFilePanelVisible={filePanel.isVisible}
+            isMainViewRequested={search.isVisible || docs.isVisible}
+            notice={
+              <>
+                <ErrorNotice
+                  message={errorMessage}
+                  onDismiss={() => setErrorMessage(null)}
+                />
+                {isPreviewCovered && (
+                  <CopyFeedbackMessage feedback={copyFeedback} />
+                )}
+              </>
+            }
             filePanel={
-              filePanel.isVisible ? (
+              // 狭い画面では、一覧に戻ったときにスクロール位置が残るよう、隠している間も描画する
+              filePanel.isVisible || filePanel.isNarrow ? (
                 <FilePanel
                   workspaceControls={
                     <WorkspaceControls
@@ -227,10 +259,11 @@ export function App() {
                   onCopyPath={copyPath}
                   onFavorite={setFavorite}
                   onRemove={removeEntry}
-                  onRemoveEntries={createFolderSessionRemover(
-                    setErrorMessage,
+                  onRemoveEntries={createFolderSessionRemover({
+                    reportError: setErrorMessage,
                     workspaceId,
-                  )}
+                    workspaceName,
+                  })}
                   onDragStart={entryReordering.handleDragStart}
                   onDragEnter={entryReordering.setDropTargetId}
                   onDragEnd={entryReordering.resetDragState}
@@ -250,9 +283,10 @@ export function App() {
                 docs={docs}
                 selectedEntry={selectedEntry}
                 reloadVersion={reloadVersion}
+                onPreviewLoad={recordPreviewLoad}
                 isFilePanelVisible={filePanel.isVisible}
-                errorMessage={errorMessage}
-                copyFeedback={copyFeedback}
+                isCovered={isPreviewCovered}
+                copyFeedback={isPreviewCovered ? null : copyFeedback}
                 canPickFiles={filePicker.available}
                 isFilePickerOpen={pickerControl.isOpen}
                 onSelect={selectSearchResult}
