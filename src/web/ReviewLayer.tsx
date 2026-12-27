@@ -25,6 +25,7 @@ import llmAvatar from "./assets/review-avatars/llm.webp";
 import userAvatar from "./assets/review-avatars/user.webp";
 import { BubbleIcon, ResolvedBubbleIcon } from "./BubbleIcon.js";
 import type { LinkedPage } from "./linked-page.js";
+import { closePageOverlay, hasPageOverlay } from "./page-overlay.js";
 import {
   blockRange,
   COMMENTABLE_BLOCKS,
@@ -47,6 +48,8 @@ const POPOVER_LINE_CHARACTERS = 36;
 /** .review-popover の font-size（px） */
 const POPOVER_FONT_SIZE = 14;
 const POPOVER_MARGIN = 16;
+/** コメントの印と、その右の余白をあわせた幅（px） */
+const MARKER_WIDTH = 56;
 const DOCUMENT_SETTLE_MS = 200;
 /** 返信を待つ表示をやめるまでの時間 */
 export const REPLY_WAIT_MS = 5 * 60 * 1000;
@@ -70,6 +73,8 @@ interface ReviewLayerProps {
   panelRequest?: number;
   /** Esc をスレッドより先に受け取る。受け取って閉じたものがあれば true を返す（ページ内検索など）。 */
   onEscapeFirst?: () => boolean;
+  /** Called when a thread or a comment form opens over the preview. */
+  onPopoverOpen?: () => void;
 }
 
 interface Position {
@@ -114,6 +119,7 @@ export function ReviewLayer({
   onRequestedThreadOpened,
   panelRequest = 0,
   onEscapeFirst,
+  onPopoverOpen,
 }: ReviewLayerProps) {
   const seen = useSeenReplies();
   const [frameDocument, setFrameDocument] = useState<Document | null>(null);
@@ -128,6 +134,15 @@ export function ReviewLayer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 開いているものが変わったら通常の大きさに戻す
   useEffect(() => {
     setIsMaximized(false);
+  }, [popover]);
+  // 本文を覆う画像や図があると、開いたスレッドや入力欄が見えない
+  const uncoverPopover = useEffectEvent(() => {
+    closePageOverlay(iframeRef.current);
+    onPopoverOpen?.();
+  });
+  useEffect(() => {
+    if (popover?.kind === "compose" || popover?.kind === "thread")
+      uncoverPopover();
   }, [popover]);
 
   /**
@@ -147,7 +162,7 @@ export function ReviewLayer({
       setZoomed(null);
       return;
     }
-    if (onEscapeFirst?.()) {
+    if (closePageOverlay(iframeRef.current) || onEscapeFirst?.()) {
       event.preventDefault();
       return;
     }
@@ -186,12 +201,16 @@ export function ReviewLayer({
 
   // 図の描画やページ内の JavaScript は読み込みの後にも本文を変える
   const [documentVersion, setDocumentVersion] = useState(0);
+  // 画像や図を本文の上に広げているあいだは、本文に付ける印を出さない
+  const [isPageCovered, setIsPageCovered] = useState(false);
   useEffect(() => {
+    setIsPageCovered(false);
     const body = frameDocument?.body;
     const Observer = frameDocument?.defaultView?.MutationObserver;
     if (!body || !Observer) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new Observer(() => {
+      setIsPageCovered(hasPageOverlay(frameDocument));
       clearTimeout(timer);
       timer = setTimeout(
         () => setDocumentVersion((version) => version + 1),
@@ -433,7 +452,22 @@ export function ReviewLayer({
     const top = geometry.offsetTop + rect.top + rect.height / 2;
     if (top < geometry.visibleTop || top > geometry.visibleBottom) return null;
     // 本文に重ならないよう、スクロールバーの内側の右端に寄せる
-    return { left: geometry.frameRight - 56, top };
+    const left = geometry.frameRight - MARKER_WIDTH;
+    const copyButton = range?.startContainer.parentElement
+      ?.closest(".zatto-code")
+      ?.querySelector(".zatto-code-copy")
+      ?.getBoundingClientRect();
+    // 本文の右の余白が狭いと、コードの 1 行目の印がコピーボタンを隠す
+    if (
+      copyButton &&
+      Math.abs(rect.top + rect.height / 2 - copyButton.top) < 40 &&
+      left < geometry.offsetLeft + copyButton.right
+    )
+      return {
+        left: geometry.offsetLeft + copyButton.left - MARKER_WIDTH,
+        top,
+      };
+    return { left, top };
   }
 
   void layoutVersion;
@@ -442,16 +476,20 @@ export function ReviewLayer({
       ? review.threads.find((item) => item.id === popover.threadId)
       : undefined;
   const selectionPosition =
-    popover?.kind === "selection"
+    popover?.kind === "selection" && !isPageCovered
       ? selectionButtonPosition(popover.range)
       : null;
   const placement =
-    popover?.kind === "compose"
-      ? popoverPlacement(popover.range)
-      : thread
-        ? popoverPlacement(located.get(thread.id))
-        : null;
-  const blockPosition = blockButtonPosition(hoveredBlock);
+    isPageCovered && (popover?.kind === "compose" || thread)
+      ? "hidden"
+      : popover?.kind === "compose"
+        ? popoverPlacement(popover.range)
+        : thread
+          ? popoverPlacement(located.get(thread.id))
+          : null;
+  const blockPosition = isPageCovered
+    ? null
+    : blockButtonPosition(hoveredBlock);
   const openCount = review.threads.filter((item) => !item.resolved).length;
   const resolvedCount = review.threads.length - openCount;
   // 同じ行の印が重ならないよう、高さが近いスレッドを 1 つの印にまとめる
@@ -460,7 +498,7 @@ export function ReviewLayer({
     open: string[];
     resolved: string[];
   }> = [];
-  for (const item of review.threads) {
+  for (const item of isPageCovered ? [] : review.threads) {
     const position = markerPosition(located.get(item.id));
     if (!position) continue;
     let group = markerGroups.find(

@@ -1,10 +1,17 @@
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { Entry } from "../server/session.js";
 import type { TextAnchor } from "../shared/review.js";
 import { CopyFeedbackMessage } from "./CopyFeedbackMessage.js";
 import type { CopyFeedback } from "./copy-feedback.js";
 import { fileName } from "./file-panel-model.js";
-import { MoreGlyph, PanelGlyph, WidthGlyph } from "./glyphs.js";
+import { ContentsGlyph, MoreGlyph, PanelGlyph, WidthGlyph } from "./glyphs.js";
 import { Icon } from "./icons.js";
 import { claimLastFocusedTab } from "./last-focused-tab.js";
 import { type LinkedPage, linkedPageOf } from "./linked-page.js";
@@ -17,9 +24,12 @@ import {
   writeMarkdownWidth,
 } from "./markdown-width.js";
 import { PreviewPageSearch } from "./PreviewPageSearch.js";
+import { closePageOverlay } from "./page-overlay.js";
 import { ReviewLayer, ReviewStatus } from "./ReviewLayer.js";
 import { useRemoteAccess } from "./remote-access.js";
 import type { SearchResultLocator } from "./search-navigation-url.js";
+import { TableOfContents } from "./TableOfContents.js";
+import { useMarkdownToc } from "./useMarkdownToc.js";
 import { usePreviewPageSearch } from "./usePreviewPageSearch.js";
 import { usePreviewSearchTarget } from "./usePreviewSearchTarget.js";
 import type { ReviewThreads } from "./useReviewThreads.js";
@@ -84,6 +94,9 @@ export function Viewer({
 }: ViewerProps) {
   const isRemote = useRemoteAccess();
   const canvasRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const tocButtonRef = useRef<HTMLButtonElement>(null);
+  const pendingHashRef = useRef<{ entryId: string; hash: string } | null>(null);
   const [linkedPage, setLinkedPage] = useState<LinkedPage | null>(null);
   const [pendingComment, setPendingComment] = useState<{
     entryId: string;
@@ -114,10 +127,13 @@ export function Viewer({
   /** Opens a registered linked page as the selected entry; otherwise remembers it to offer registration. */
   function detectLinkedPage(): void {
     let next: LinkedPage | null = null;
+    let hash = "";
     try {
-      const pathname = iframeRef.current?.contentWindow?.location.pathname;
-      if (pathname && selectedEntry)
-        next = linkedPageOf(selectedEntry, pathname);
+      const location = iframeRef.current?.contentWindow?.location;
+      if (location && selectedEntry) {
+        next = linkedPageOf(selectedEntry, location.pathname);
+        hash = location.hash;
+      }
     } catch {
       next = null;
     }
@@ -125,10 +141,26 @@ export function Viewer({
       next &&
       linkedPages?.entries.find((entry) => entry.absPath === next.absPath);
     if (registered) {
+      if (hash && registered.id !== selectedEntry?.id)
+        pendingHashRef.current = { entryId: registered.id, hash };
       linkedPages?.open(registered.id);
       return;
     }
     setLinkedPage(next);
+  }
+
+  /** Scrolls to the heading of a link whose target opened as another selected entry. */
+  function applyPendingHash(): void {
+    const pending = pendingHashRef.current;
+    pendingHashRef.current = null;
+    if (!pending || pending.entryId !== selectedEntry?.id) return;
+    try {
+      iframeRef.current?.contentWindow?.location.replace(
+        `/f/${encodeURIComponent(pending.entryId)}/${pending.hash}`,
+      );
+    } catch {
+      // 別のオリジンのページは動かせない
+    }
   }
 
   async function registerLinkedPage(anchor?: TextAnchor): Promise<void> {
@@ -158,13 +190,23 @@ export function Viewer({
       searchQuery,
       selectedEntryId: selectedEntry?.id,
     });
+  const toc = useMarkdownToc(iframeRef, bodyRef, selectedEntry?.id);
   const pageSearch = usePreviewPageSearch({
     iframeRef,
     isHidden: isHidden || isCovered,
     reloadVersion,
     selectedEntryId: selectedEntry?.id,
-    onOpen: clearRevealedTarget,
+    onOpen: () => {
+      clearRevealedTarget();
+      toc.closeCompact();
+      closePageOverlay(iframeRef.current);
+    },
   });
+  // 重ねて開いた目次は右端のコメントの部品を隠すため、コメントの一覧を開く操作で閉じる
+  const closeCompactToc = useEffectEvent(() => toc.closeCompact());
+  useEffect(() => {
+    if (panelRequest) closeCompactToc();
+  }, [panelRequest]);
 
   return (
     <section className="viewer" hidden={isHidden}>
@@ -247,6 +289,24 @@ export function Viewer({
               <WidthGlyph isFull={markdownWidth === "full"} />
             </button>
           )}
+          {toc.isAvailable && (
+            <button
+              ref={tocButtonRef}
+              className="markdown-toc-button"
+              data-status-description={
+                toc.isOpen
+                  ? "Hide the table of contents."
+                  : "Show the headings of this document."
+              }
+              type="button"
+              aria-label="Table of contents"
+              title="Table of contents"
+              aria-expanded={toc.isOpen}
+              onClick={toc.toggle}
+            >
+              <ContentsGlyph />
+            </button>
+          )}
           {selectedEntry && review && (
             <ReviewStatus
               review={review}
@@ -298,103 +358,110 @@ export function Viewer({
           )}
         </div>
       </header>
-      <div className="viewer-canvas" ref={canvasRef}>
-        <PreviewPageSearch
-          currentIndex={pageSearch.currentIndex}
-          focusVersion={pageSearch.focusVersion}
-          isOpen={pageSearch.isOpen}
-          isUnavailable={pageSearch.isUnavailable}
-          query={pageSearch.query}
-          total={pageSearch.total}
-          onClose={pageSearch.close}
-          onNext={pageSearch.next}
-          onPrevious={pageSearch.previous}
-          onQueryChange={pageSearch.search}
-        />
-        {selectedEntry && review && (
-          <ReviewLayer
-            iframeRef={iframeRef}
-            canvasRef={canvasRef}
-            isShown={!isHidden && !isCovered}
-            frameKey={frameKey}
-            review={
-              linkedPage
-                ? { ...review, threads: [], activeReview: null }
-                : review
-            }
-            onCommentOnLinkedPage={
-              linkedPage?.isViewable
-                ? (anchor) => void registerLinkedPage(anchor)
-                : undefined
-            }
-            pendingAnchor={
-              pendingComment?.entryId === selectedEntry.id
-                ? pendingComment.anchor
-                : null
-            }
-            onPendingAnchorUsed={() => setPendingComment(null)}
-            requestedThreadId={requestedThreadId}
-            onRequestedThreadOpened={onRequestedThreadOpened}
-            panelRequest={panelRequest}
-            onEscapeFirst={() => {
-              if (!pageSearch.isOpen) return false;
-              pageSearch.close();
-              return true;
-            }}
+      <div className="viewer-body" ref={bodyRef}>
+        <div className="viewer-canvas" ref={canvasRef}>
+          <PreviewPageSearch
+            currentIndex={pageSearch.currentIndex}
+            focusVersion={pageSearch.focusVersion}
+            isOpen={pageSearch.isOpen}
+            isUnavailable={pageSearch.isUnavailable}
+            query={pageSearch.query}
+            total={pageSearch.total}
+            onClose={pageSearch.close}
+            onNext={pageSearch.next}
+            onPrevious={pageSearch.previous}
+            onQueryChange={pageSearch.search}
           />
-        )}
-        {selectedEntry ? (
-          <iframe
-            ref={iframeRef}
-            key={frameKey}
-            title={`${selectedEntry.title} preview`}
-            src={`/f/${encodeURIComponent(selectedEntry.id)}/`}
-            onLoad={() => {
-              handleFrameLoad();
-              applyMarkdownWidth(iframeRef.current, markdownWidth);
-              detectLinkedPage();
-              if (!pageSearch.isOpen) revealTarget();
-              pageSearch.handleFrameLoad();
-            }}
-          />
-        ) : (
-          <div className="empty-viewer">
-            <span className="empty-viewer-icon">
-              <Icon name="monitorPlay" size={24} />
-            </span>
-            <strong>
-              {canPickFiles
-                ? "Open local HTML or Markdown files"
-                : "Select a file to preview"}
-            </strong>
-            {canPickFiles ? (
-              <>
+          {selectedEntry && review && (
+            <ReviewLayer
+              iframeRef={iframeRef}
+              canvasRef={canvasRef}
+              isShown={!isHidden && !isCovered}
+              frameKey={frameKey}
+              review={
+                linkedPage
+                  ? { ...review, threads: [], activeReview: null }
+                  : review
+              }
+              onCommentOnLinkedPage={
+                linkedPage?.isViewable
+                  ? (anchor) => void registerLinkedPage(anchor)
+                  : undefined
+              }
+              pendingAnchor={
+                pendingComment?.entryId === selectedEntry.id
+                  ? pendingComment.anchor
+                  : null
+              }
+              onPendingAnchorUsed={() => setPendingComment(null)}
+              requestedThreadId={requestedThreadId}
+              onRequestedThreadOpened={onRequestedThreadOpened}
+              panelRequest={panelRequest}
+              onPopoverOpen={toc.closeCompact}
+              onEscapeFirst={() => {
+                if (pageSearch.isOpen) pageSearch.close();
+                else if (toc.isCompact && toc.isOpen) toc.closeCompact();
+                else return false;
+                return true;
+              }}
+            />
+          )}
+          {selectedEntry ? (
+            <iframe
+              ref={iframeRef}
+              key={frameKey}
+              title={`${selectedEntry.title} preview`}
+              src={`/f/${encodeURIComponent(selectedEntry.id)}/`}
+              onLoad={() => {
+                handleFrameLoad();
+                applyMarkdownWidth(iframeRef.current, markdownWidth);
+                applyPendingHash();
+                detectLinkedPage();
+                toc.handleFrameLoad();
+                if (!pageSearch.isOpen) revealTarget();
+                pageSearch.handleFrameLoad();
+              }}
+            />
+          ) : (
+            <div className="empty-viewer">
+              <span className="empty-viewer-icon">
+                <Icon name="monitorPlay" size={24} />
+              </span>
+              <strong>
+                {canPickFiles
+                  ? "Open local HTML or Markdown files"
+                  : "Select a file to preview"}
+              </strong>
+              {canPickFiles ? (
+                <>
+                  <p>
+                    Choose one or more HTML or Markdown files to add them to
+                    this workspace.
+                  </p>
+                  <button
+                    className="empty-viewer-action"
+                    data-status-description="Select HTML or Markdown files to preview."
+                    type="button"
+                    aria-label="Select HTML or Markdown files"
+                    disabled={isFilePickerOpen}
+                    onClick={onPickFiles}
+                  >
+                    {isFilePickerOpen
+                      ? "Opening…"
+                      : "Select HTML or Markdown files"}
+                  </button>
+                  <small>Command+O</small>
+                </>
+              ) : (
                 <p>
-                  Choose one or more HTML or Markdown files to add them to this
-                  workspace.
+                  Select any HTML or Markdown file from the folders on the left
+                  to render the local live preview inside this frame.
                 </p>
-                <button
-                  className="empty-viewer-action"
-                  data-status-description="Select HTML or Markdown files to preview."
-                  type="button"
-                  aria-label="Select HTML or Markdown files"
-                  disabled={isFilePickerOpen}
-                  onClick={onPickFiles}
-                >
-                  {isFilePickerOpen
-                    ? "Opening…"
-                    : "Select HTML or Markdown files"}
-                </button>
-                <small>Command+O</small>
-              </>
-            ) : (
-              <p>
-                Select any HTML or Markdown file from the folders on the left to
-                render the local live preview inside this frame.
-              </p>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
+        {toc.isOpen && <TableOfContents toc={toc} toggleRef={tocButtonRef} />}
       </div>
     </section>
   );

@@ -890,6 +890,7 @@ button:focus-visible,
 }
 
 .markdown-width-button,
+.markdown-toc-button,
 .copy-path-button {
   display: flex;
   min-height: 30px;
@@ -901,6 +902,12 @@ button:focus-visible,
   background: var(--color-bg-sidebar);
   font-size: var(--font-size-12);
   font-weight: 600;
+}
+
+.markdown-toc-button[aria-expanded="true"] {
+  border-color: var(--color-border-accent);
+  background: var(--color-bg-selected);
+  color: var(--color-text-accent);
 }
 
 .copy-path-button:hover:not(:disabled) {
@@ -1120,6 +1127,11 @@ button:focus-visible,
     display: none;
   }
 
+  .markdown-toc-button,
+  .copy-path-button {
+    padding: var(--spacing-6);
+  }
+
   /* 読みやすい幅の上限より狭いため、切り替えても幅は変わらない */
   .markdown-width-button {
     display: none;
@@ -1129,7 +1141,7 @@ button:focus-visible,
     position: absolute;
     top: calc(100% + var(--spacing-8));
     right: var(--spacing-12);
-    z-index: 3;
+    z-index: 12;
   }
 
   .viewer-canvas {

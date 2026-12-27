@@ -54,6 +54,15 @@ export function PanelGlyph({ isOpen }: { isOpen: boolean }) {
   );
 }
 
+/** Indented lines, like headings of different levels. */
+export function ContentsGlyph() {
+  return (
+    <Glyph>
+      <path d="M2.5 4h11M5.5 8h8M5.5 12h8" />
+    </Glyph>
+  );
+}
+
 /** Arrows pointing the way the text width changes when pressed. */
 export function WidthGlyph({ isFull }: { isFull: boolean }) {
   return (
