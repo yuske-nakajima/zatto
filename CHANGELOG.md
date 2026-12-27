@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.13.0](https://github.com/yuske-nakajima/zatto/compare/v3.12.0...v3.13.0) (2026-12-27)
+
+
+### Features
+
+* **web:** Markdown の画像拡大・コードのコピーと色分け・見出しリンク・目次を追加する ([#168](https://github.com/yuske-nakajima/zatto/issues/168)) ([17774b3](https://github.com/yuske-nakajima/zatto/commit/17774b39d367c1169ea6e128e875d7a1e0932432))
+
 ## [3.12.0](https://github.com/yuske-nakajima/zatto/compare/v3.11.0...v3.12.0) (2026-12-23)
 
 
