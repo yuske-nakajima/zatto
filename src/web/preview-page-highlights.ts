@@ -107,9 +107,11 @@ function installStyles(document: Document): HTMLStyleElement {
   style.textContent = `
     ::highlight(${MATCHES_NAME}) {
       background-color: #fef08a;
+      color: #1f2328;
     }
     ::highlight(${CURRENT_NAME}) {
       background-color: #fb923c;
+      color: #1f2328;
       text-decoration: underline 2px #c2410c;
     }
   `;

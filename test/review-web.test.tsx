@@ -238,6 +238,70 @@ describe("レビューのコメント", () => {
     ).toBeTruthy();
   });
 
+  test("本文を覆う画像は、スレッドを開くと閉じ、Esc ではスレッドより先に閉じる", async () => {
+    render(<App />);
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Plan preview");
+    const page = frame.contentDocument as Document;
+    page.write("<p>本文</p>");
+    page.close();
+    fireEvent.load(frame);
+    const cover = () => {
+      const overlay = page.createElement("div");
+      overlay.dataset.zattoOverlay = "";
+      const close = page.createElement("button");
+      close.addEventListener("click", () => overlay.remove());
+      overlay.append(close);
+      page.body.append(overlay);
+      return overlay;
+    };
+    const thread = () =>
+      document.querySelector<HTMLElement>('[aria-label="Comment thread"]');
+
+    const first = cover();
+    fireEvent.click(await screen.findByRole("button", { name: /^Comments, / }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /閲覧URL.*具体例は？/ }),
+    );
+    expect(first.isConnected).toBe(false);
+    await waitFor(() => expect(thread()?.hidden).toBe(false));
+
+    const second = cover();
+    await waitFor(() => expect(thread()?.hidden).toBe(true));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(second.isConnected).toBe(false);
+    await waitFor(() => expect(thread()?.hidden).toBe(false));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(thread()).toBeNull();
+  });
+
+  test("本文に重ねた目次は、スレッドを開くと閉じる", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    render(<App />);
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Plan preview");
+    frame.contentDocument?.write(
+      '<article class="markdown-body" data-revision="1"><h2>一</h2><h2>二</h2></article>',
+    );
+    frame.contentDocument?.close();
+    fireEvent.load(frame);
+    fireEvent.click(await screen.findByRole("button", { name: /^Comments, / }));
+    fireEvent.click(screen.getByRole("button", { name: "Table of contents" }));
+    const toc = () =>
+      screen.queryByRole("navigation", { name: "Table of contents" });
+    expect(toc()).not.toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /閲覧URL.*具体例は？/ }),
+    );
+    expect(toc()).toBeNull();
+  });
+
   test("一覧からスレッドを開き、作成者を表示して返信できる", async () => {
     render(<App />);
     await screen.findByTitle("Plan preview");

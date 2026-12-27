@@ -207,7 +207,7 @@ describe("Markdown viewing", () => {
     expect(raw.body).toBe("<title>Page</title><p>raw</p>");
     const linked = await app.inject({ url: `/f/${noteEntry.id}/other.md` });
     expect(linked.headers["content-type"]).toBe("text/html; charset=utf-8");
-    expect(linked.body).toContain("<h1>Other</h1>");
+    expect(linked.body).toContain('<h1 id="other">Other</h1>');
     await writeFile(path.join(dir, "other.md"), "- [ ] 未完了\n");
     const tasks = await app.inject({ url: `/f/${noteEntry.id}/other.md` });
     expect(tasks.body).toContain("disabled");

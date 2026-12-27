@@ -1,16 +1,8 @@
 import { readFile } from "node:fs/promises";
+import { decodeHTML } from "entities";
 import { compactText } from "../shared/review-match.js";
 import { renderMarkdownDocument } from "./markdown-view.js";
 import { viewableKind } from "./viewable-file.js";
-
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-};
 
 /**
  * Reads the text a viewer shows for a file, with all whitespace removed.
@@ -23,10 +15,10 @@ export async function visibleText(filePath: string): Promise<string> {
   const source = await readFile(filePath, "utf8");
   const html =
     viewableKind(filePath) === "markdown"
-      ? renderMarkdownDocument(source, "")
+      ? renderMarkdownDocument(source, "", { colorsCode: false })
       : source;
   return compactText(
-    decodeEntities(
+    decodeHTML(
       html
         .replace(
           /<(script|style|title|noscript|template)\b[\s\S]*?<\/\1\s*>/gi,
@@ -35,18 +27,5 @@ export async function visibleText(filePath: string): Promise<string> {
         .replace(/<!--[\s\S]*?-->/g, " ")
         .replace(/<[^>]*>/g, " "),
     ),
-  );
-}
-
-function decodeEntities(value: string): string {
-  return value.replace(
-    /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
-    (match, name: string) => {
-      if (name.startsWith("#x") || name.startsWith("#X"))
-        return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
-      if (name.startsWith("#"))
-        return String.fromCodePoint(Number.parseInt(name.slice(1), 10));
-      return ENTITIES[name.toLowerCase()] ?? match;
-    },
   );
 }

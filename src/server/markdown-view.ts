@@ -1,5 +1,14 @@
 import { Marked } from "marked";
 import { MARKDOWN_TASK_MESSAGE } from "../shared/markdown-task-message.js";
+import { codeTokens } from "./code-tokens.js";
+import { createHeadingIds } from "./heading-ids.js";
+import { escapeHtml } from "./html-text.js";
+import {
+  codeScript,
+  codeStyles,
+  imageScript,
+  imageStyles,
+} from "./markdown-page-scripts.js";
 import { findMarkdownTasks, markdownRevision } from "./markdown-tasks.js";
 
 /** Published paths of the bundled theme and diagram renderer under /assets. */
@@ -14,14 +23,22 @@ const TASK_ATTRIBUTE = /\sdata-task="\d+"/g;
 function renderBody(
   source: string,
   allowTasks: boolean,
+  colorsCode: boolean,
 ): { body: string; editableTasks: boolean } {
   const rendered: boolean[] = [];
+  const headingId = createHeadingIds();
   const markdown = new Marked({
     gfm: true,
     renderer: {
       code({ text, lang }) {
-        if (lang?.trim().toLowerCase() !== "mermaid") return false;
-        return `<pre class="mermaid">${escapeHtml(text)}</pre>\n`;
+        if (lang?.trim().toLowerCase() === "mermaid")
+          return `<pre class="mermaid">${escapeHtml(text)}</pre>\n`;
+        return codeBlock(text, lang, colorsCode);
+      },
+      heading({ tokens, depth }) {
+        const content = this.parser.parseInline(tokens);
+        const id = headingId(content);
+        return `<h${depth}${id ? ` id="${escapeHtml(id)}"` : ""}>${content}</h${depth}>\n`;
       },
       checkbox({ checked }) {
         rendered.push(checked);
@@ -42,6 +59,22 @@ function renderBody(
   };
 }
 
+/** The copy button has no text of its own, so that search and comments see only the code. */
+function codeBlock(
+  text: string,
+  info: string | undefined,
+  isColored: boolean,
+): string {
+  const code = `${text.replace(/\n$/, "")}\n`;
+  const language = info?.trim().split(/\s/, 1)[0];
+  const tokens = isColored ? codeTokens(code, info) : "";
+  const attributes = [
+    language ? ` class="language-${escapeHtml(language)}"` : "",
+    tokens ? ` data-tokens="${tokens}"` : "",
+  ].join("");
+  return `<div class="zatto-code"><pre><code${attributes}>${escapeHtml(code)}</code></pre><button type="button" class="zatto-code-copy" aria-label="Copy code"></button></div>\n`;
+}
+
 /**
  * Renders a Markdown file as a standalone HTML document whose only editable part is task checkboxes.
  * Relative links and images resolve against the entry URL, so the viewer's asset route serves them.
@@ -49,17 +82,23 @@ function renderBody(
  * Task checkboxes stay disabled unless each one maps to a task marker found in the source.
  * @param source - Markdown text
  * @param title - Display title
- * @param options - `editableTasks: false` keeps every checkbox disabled, for pages that are not the selected entry
+ * @param options - `editableTasks: false` keeps every checkbox disabled, for pages that are not the selected entry;
+ *   `colorsCode: false` leaves code in one color, for callers that read only the text
  * @returns Complete HTML document
  * @throws Never
  */
 export function renderMarkdownDocument(
   source: string,
   title: string,
-  { editableTasks: allowTasks = true }: { editableTasks?: boolean } = {},
+  {
+    editableTasks: allowTasks = true,
+    colorsCode = true,
+  }: { editableTasks?: boolean; colorsCode?: boolean } = {},
 ): string {
-  const { body, editableTasks } = renderBody(source, allowTasks);
+  const { body, editableTasks } = renderBody(source, allowTasks, colorsCode);
   const hasDiagram = body.includes('<pre class="mermaid">');
+  const hasCode = body.includes('<div class="zatto-code">');
+  const hasImage = /<img\b/i.test(body);
   return `<!doctype html>
 <html>
 <head>
@@ -85,12 +124,14 @@ html[data-zatto-width="full"] .markdown-body { max-width: none; }
 .zatto-diagram-overlay { position: fixed; inset: 0; z-index: 10; display: flex; box-sizing: border-box; padding: 48px 24px 24px; background: Canvas; }
 .zatto-diagram-overlay svg { width: 100%; height: 100%; max-width: none !important; }
 .zatto-diagram-close { position: absolute; top: 12px; right: 16px; padding: 2px 10px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: 6px; background: Canvas; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; cursor: pointer; }
+${codeStyles()}
+${imageStyles()}
 </style>
 </head>
 <body>
 <article class="markdown-body" data-revision="${markdownRevision(source)}">
 ${body}</article>
-${hasDiagram ? diagramScript() : ""}${editableTasks ? taskScript() : ""}</body>
+${hasCode ? codeScript() : ""}${hasImage ? imageScript() : ""}${hasDiagram ? diagramScript() : ""}${editableTasks ? taskScript() : ""}</body>
 </html>
 `;
 }
@@ -142,6 +183,7 @@ function diagramScript(): string {
     close();
     overlay = document.createElement("div");
     overlay.className = "zatto-diagram-overlay";
+    overlay.dataset.zattoOverlay = "";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-label", "Diagram");
     const copy = svg.cloneNode(true);
@@ -155,7 +197,8 @@ function diagramScript(): string {
     button.textContent = "×";
     button.title = "Close (Esc)";
     button.setAttribute("aria-label", "Close diagram");
-    button.addEventListener("click", close);
+    // 外側の画面は、本文のクリックでスレッドを開く
+    button.addEventListener("click", (event) => { event.stopPropagation(); close(); });
     overlay.append(copy, button);
     document.body.append(overlay);
     button.focus();
@@ -211,13 +254,4 @@ function taskScript(): string {
 })();
 </script>
 `;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
 }
